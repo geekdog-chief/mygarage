@@ -1,0 +1,82 @@
+"""数据库迁移。迁移脚本内嵌为 Python 字符串，避免打包时的数据文件路径问题。
+
+规则（规格书 19 节）：
+- 每个迁移一个版本号，已应用的迁移记录在 schema_migrations。
+- 升级只追加新迁移，禁止修改历史迁移内容。
+"""
+from __future__ import annotations
+
+MIGRATIONS: list[tuple[int, str]] = [
+    (1, """
+CREATE TABLE IF NOT EXISTS attachments (
+  id TEXT PRIMARY KEY,
+  category TEXT NOT NULL,
+  original_name TEXT NOT NULL,
+  stored_name TEXT NOT NULL,
+  mime_type TEXT,
+  size_bytes INTEGER NOT NULL,
+  sha256 TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_attachments_category ON attachments(category);
+
+CREATE TABLE IF NOT EXISTS vehicles (
+  id TEXT PRIMARY KEY,
+  brand TEXT NOT NULL,
+  model TEXT NOT NULL,
+  year INTEGER CHECK (year IS NULL OR (year >= 1900 AND year <= 2100)),
+  trim TEXT,
+  plate_no TEXT,
+  vin TEXT,
+  power_type TEXT NOT NULL CHECK (power_type IN ('gasoline','diesel','ev','phev','hybrid','other')),
+  purchase_date TEXT,
+  purchase_odometer INTEGER CHECK (purchase_odometer IS NULL OR purchase_odometer >= 0),
+  base_price_cents INTEGER CHECK (base_price_cents IS NULL OR base_price_cents >= 0),
+  photo_attachment_id TEXT REFERENCES attachments(id),
+  notes TEXT,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','sold','scrapped','removed')),
+  disposed_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_vehicles_status ON vehicles(status);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT,
+  updated_at TEXT NOT NULL
+);
+"""),
+]
+
+
+def run(conn) -> None:
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS schema_migrations "
+        "(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)"
+    )
+    applied = {row[0] for row in conn.execute("SELECT version FROM schema_migrations")}
+    for version, sql in MIGRATIONS:
+        if version in applied:
+            continue
+        conn.executescript(sql)
+        conn.execute(
+            "INSERT INTO schema_migrations (version, applied_at) "
+            "VALUES (?, datetime('now','localtime'))",
+            (version,),
+        )
+    conn.commit()
+
+
+MIGRATIONS.append((2, """
+ALTER TABLE vehicles ADD COLUMN purchase_tax_cents INTEGER
+  CHECK (purchase_tax_cents IS NULL OR purchase_tax_cents >= 0);
+ALTER TABLE vehicles ADD COLUMN registration_fee_cents INTEGER
+  CHECK (registration_fee_cents IS NULL OR registration_fee_cents >= 0);
+ALTER TABLE vehicles ADD COLUMN first_year_insurance_cents INTEGER
+  CHECK (first_year_insurance_cents IS NULL OR first_year_insurance_cents >= 0);
+ALTER TABLE vehicles ADD COLUMN options_accessories_cents INTEGER
+  CHECK (options_accessories_cents IS NULL OR options_accessories_cents >= 0);
+ALTER TABLE vehicles ADD COLUMN loan_interest_cents INTEGER
+  CHECK (loan_interest_cents IS NULL OR loan_interest_cents >= 0);
+"""))

@@ -1,0 +1,80 @@
+"""Pydantic 模型。NULL 与 0 的区分在这里保证：Optional 字段未提供或为 null 存 NULL，显式 0 存 0。"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+PowerType = Literal["gasoline", "diesel", "ev", "phev", "hybrid", "other"]
+VehicleStatus = Literal["active", "sold", "scrapped", "removed"]
+UiLanguage = Literal["zh", "en"]
+AttachmentCategory = Literal[
+    "vehicles", "invoices", "maintenance", "repairs",
+    "insurance", "inspection", "miscellaneous",
+]
+
+
+class VehicleIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    brand: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=100)
+    year: Optional[int] = Field(default=None, ge=1900, le=2100)
+    trim: Optional[str] = Field(default=None, max_length=100)
+    plate_no: Optional[str] = Field(default=None, max_length=20)
+    vin: Optional[str] = Field(default=None, max_length=32)
+    power_type: PowerType
+    purchase_date: Optional[date] = None
+    purchase_odometer: Optional[int] = Field(default=None, ge=0)
+    base_price_cents: Optional[int] = Field(default=None, ge=0)
+    purchase_tax_cents: Optional[int] = Field(default=None, ge=0)
+    registration_fee_cents: Optional[int] = Field(default=None, ge=0)
+    first_year_insurance_cents: Optional[int] = Field(default=None, ge=0)
+    options_accessories_cents: Optional[int] = Field(default=None, ge=0)
+    loan_interest_cents: Optional[int] = Field(default=None, ge=0)
+    photo_attachment_id: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+class VehiclePatch(BaseModel):
+    """部分更新。只校验实际提交的字段（exclude_unset）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    brand: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    model: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    year: Optional[int] = Field(default=None, ge=1900, le=2100)
+    trim: Optional[str] = Field(default=None, max_length=100)
+    plate_no: Optional[str] = Field(default=None, max_length=20)
+    vin: Optional[str] = Field(default=None, max_length=32)
+    power_type: Optional[PowerType] = None
+    purchase_date: Optional[date] = None
+    purchase_odometer: Optional[int] = Field(default=None, ge=0)
+    base_price_cents: Optional[int] = Field(default=None, ge=0)
+    purchase_tax_cents: Optional[int] = Field(default=None, ge=0)
+    registration_fee_cents: Optional[int] = Field(default=None, ge=0)
+    first_year_insurance_cents: Optional[int] = Field(default=None, ge=0)
+    options_accessories_cents: Optional[int] = Field(default=None, ge=0)
+    loan_interest_cents: Optional[int] = Field(default=None, ge=0)
+    photo_attachment_id: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=2000)
+
+
+class StatusIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: VehicleStatus
+
+
+class AttachmentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    filename: str = Field(min_length=1, max_length=255)
+    category: AttachmentCategory
+    mime_type: Optional[str] = Field(default=None, max_length=100)
+    content_base64: str = Field(min_length=1)
+
+
+class SettingsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    language: UiLanguage

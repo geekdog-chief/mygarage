@@ -1,0 +1,20 @@
+# 依赖与构建产物
+node_modules/
+frontend/dist/
+backend/dist/
+backend/build/
+__pycache__/
+*.pyc
+.venv/
+
+# 私人数据——严禁入库（规格书 2.2）
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+MyGarage/
+*.log
+
+# 系统
+Thumbs.db
+.DS_Store

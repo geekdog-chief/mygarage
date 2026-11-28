@@ -1,0 +1,91 @@
+"""FastAPI 应用工厂。静态托管前端 dist（若已构建），否则提示开发模式。"""
+from __future__ import annotations
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import config
+from .db import db_session, init_db
+from .routers import attachments, auth as auth_router
+from .routers import settings as settings_router
+from .routers import system as system_router
+from .routers import vehicles
+
+
+def _error(status: int, code: str, **extra) -> JSONResponse:
+    payload = {"error": {"code": code}}
+    payload["error"].update(extra)
+    return JSONResponse(status_code=status, content=payload)
+
+
+def create_app(paths: dict | None = None) -> FastAPI:
+    paths = paths or config.ensure_layout()
+    init_db(config.db_file(paths))
+    with db_session(paths) as conn:
+        settings_router.seed_defaults(conn)
+
+    dist = config.frontend_dist()
+    app = FastAPI(
+        title=config.APP_NAME,
+        version=config.APP_VERSION,
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+    )
+    app.state.paths = paths
+    app.state.dist = dist
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exc_handler(request: Request, exc: StarletteHTTPException):
+        detail = exc.detail if isinstance(exc.detail, dict) else {"message": str(exc.detail)}
+        code = detail.get("code", "http_error")
+        payload = {"error": {"code": code}}
+        for k, v in detail.items():
+            if k != "code":
+                payload["error"][k] = v
+        return JSONResponse(status_code=exc.status_code, content=payload)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_handler(request: Request, exc: RequestValidationError):
+        fields: dict[str, str] = {}
+        for e in exc.errors():
+            loc = [str(x) for x in e.get("loc", [])]
+            if loc and loc[0] == "body":
+                loc = loc[1:]
+            key = ".".join(loc) or "body"
+            fields[key] = e.get("msg", "invalid")
+        return _error(422, "validation_error", fields=fields)
+
+    app.include_router(auth_router.router, prefix="/api")
+    app.include_router(system_router.router, prefix="/api")
+    app.include_router(vehicles.router, prefix="/api")
+    app.include_router(attachments.router, prefix="/api")
+    app.include_router(settings_router.router, prefix="/api")
+
+    if dist is not None:
+        assets = dist / "assets"
+        if assets.exists():
+            app.mount("/assets", StaticFiles(directory=str(assets)), name="assets")
+
+        @app.get("/", include_in_schema=False)
+        def index():
+            return FileResponse(str(dist / "index.html"))
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def spa(full_path: str):
+            if full_path.startswith("api/"):
+                return _error(404, "not_found")
+            from fastapi.responses import FileResponse
+            return FileResponse(str(dist / "index.html"))
+    else:
+        @app.get("/", include_in_schema=False)
+        def no_dist():
+            return _error(
+                503, "frontend_not_built",
+                message="frontend/dist not found; run 'npm run dev' in frontend/ "
+                        "(vite proxies /api to 127.0.0.1:8790) or build it.",
+            )
+
+    return app

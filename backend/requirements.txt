@@ -1,0 +1,6 @@
+# 运行时依赖：仅第三方库为 FastAPI + uvicorn，其余全部标准库。
+fastapi==0.115.6
+uvicorn==0.32.1
+
+# 打包为 Windows exe 时需要（运行时不需要）：
+# pyinstaller==6.11.1

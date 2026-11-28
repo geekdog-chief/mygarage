@@ -1,0 +1,159 @@
+// 统一 API 封装。错误协议：{ error: { code, fields? } }
+export class ApiError extends Error {
+  status: number
+  code: string
+  fields?: Record<string, string>
+  constructor(status: number, code: string, fields?: Record<string, string>) {
+    super(code)
+    this.status = status
+    this.code = code
+    this.fields = fields
+  }
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(path, {
+      headers: { 'Content-Type': 'application/json' },
+      ...init,
+    })
+  } catch {
+    throw new ApiError(0, 'network')
+  }
+  const text = await res.text()
+  let data: any = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    // 非 JSON 错误页（如网关/服务内部错误）：统一收敛为项目错误协议
+    throw new ApiError(res.status || 502, 'unknown')
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, data?.error?.code ?? 'unknown', data?.error?.fields)
+  }
+  return data as T
+}
+
+export interface Vehicle {
+  id: string
+  brand: string
+  model: string
+  year: number | null
+  trim: string | null
+  plate_no: string | null
+  vin: string | null
+  power_type: string
+  purchase_date: string | null
+  purchase_odometer: number | null
+  base_price_cents: number | null
+  purchase_tax_cents: number | null
+  registration_fee_cents: number | null
+  first_year_insurance_cents: number | null
+  options_accessories_cents: number | null
+  loan_interest_cents: number | null
+  photo_attachment_id: string | null
+  notes: string | null
+  status: string
+  disposed_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface Attachment {
+  id: string
+  category: string
+  original_name: string
+  mime_type: string | null
+  size_bytes: number
+  sha256: string | null
+  created_at: string
+}
+
+export interface SystemInfo {
+  app: string
+  version: string
+  port: number
+  data_dir: string
+  db_file: string
+  frontend: string
+  attachment_categories: string[]
+  power_types: string[]
+  vehicle_statuses: string[]
+}
+
+export const vehicleApi = {
+  list: (includeArchived = false) =>
+    api<Vehicle[]>(`/api/vehicles?include_archived=${includeArchived}`),
+  get: (id: string) => api<Vehicle>(`/api/vehicles/${id}`),
+  create: (body: Record<string, unknown>) =>
+    api<Vehicle>('/api/vehicles', { method: 'POST', body: JSON.stringify(body) }),
+  update: (id: string, body: Record<string, unknown>) =>
+    api<Vehicle>(`/api/vehicles/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  setStatus: (id: string, status: string) =>
+    api<Vehicle>(`/api/vehicles/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
+  remove: (id: string) =>
+    api<void>(`/api/vehicles/${id}?confirm=true`, { method: 'DELETE' }),
+}
+
+export const attachmentApi = {
+  list: () => api<Attachment[]>('/api/attachments'),
+  upload: (filename: string, category: string, mimeType: string | null, contentBase64: string) =>
+    api<Attachment>('/api/attachments', {
+      method: 'POST',
+      body: JSON.stringify({ filename, category, mime_type: mimeType, content_base64: contentBase64 }),
+    }),
+  remove: (id: string) => api<void>(`/api/attachments/${id}`, { method: 'DELETE' }),
+  fileUrl: (id: string) => `/api/attachments/${id}/file`,
+  previewUrl: (id: string) => `/api/attachments/${id}/file?inline=1`,
+}
+
+export const systemApi = {
+  info: () => api<SystemInfo>('/api/system/info'),
+  getSettings: () => api<Record<string, string>>('/api/settings'),
+  putLanguage: (language: string) =>
+    api<Record<string, string>>('/api/settings', { method: 'PUT', body: JSON.stringify({ language }) }),
+}
+
+export function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const url = reader.result as string
+      resolve(url.slice(url.indexOf(',') + 1))
+    }
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+}
+
+export interface AuthStatus {
+  password_set: boolean
+  authenticated: boolean
+}
+
+export const authApi = {
+  status: () => api<AuthStatus>('/api/auth/status'),
+  setup: (password: string) =>
+    api<{ ok: boolean }>('/api/auth/setup', { method: 'POST', body: JSON.stringify({ password }) }),
+  login: (password: string) =>
+    api<{ ok: boolean }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ password }) }),
+  logout: () => api<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+}
+
+/** 六个购车成本字段（分）。已知合计、未填数量、是否齐全。 */
+export const COST_FIELDS = [
+  'base_price_cents', 'purchase_tax_cents', 'registration_fee_cents',
+  'first_year_insurance_cents', 'options_accessories_cents', 'loan_interest_cents',
+] as const
+
+export function purchaseCostSummary(v: Vehicle) {
+  const known = COST_FIELDS.filter((f) => v[f] !== null)
+  const knownSum = known.reduce((s, f) => s + (v[f] ?? 0), 0)
+  return {
+    knownSum,
+    knownCount: known.length,
+    unknownCount: COST_FIELDS.length - known.length,
+    complete: known.length === COST_FIELDS.length,
+  }
+}
