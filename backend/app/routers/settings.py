@@ -17,6 +17,7 @@ DEFAULTS = {
     "maintenance_reminder_days": "30",
     "insurance_reminder_days": "30",
     "inspection_reminder_days": "30",
+    "fault_reminder_days": "30",
 }
 
 

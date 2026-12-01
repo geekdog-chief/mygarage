@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
-import { authApi, type AuthStatus } from './api'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { authApi, remindersApi, type AuthStatus, type ReminderSource } from './api'
 import { useI18n } from './i18n'
 import { notify, subscribe, type Note } from './notify'
 
@@ -26,6 +26,78 @@ export function useIsMobile(): boolean {
     return () => mq.removeEventListener('change', fn)
   }, [])
   return mobile
+}
+
+/** 提醒轮询（spec 十七章，裁决：本地轮询、不依赖外部服务）。
+ * 60s 低频、页面隐藏时跳过；桌面通知开关在设置页（未授权不弹，无假按钮）。
+ * 同提醒不重弹：已通知 id 存 localStorage。 */
+const REMINDER_ROUTES: Record<ReminderSource, string> = {
+  maintenance: '/maintenance',
+  fault: '/faults',
+  insurance: '/insurance',
+  inspection: '/inspection',
+}
+const NOTIFY_KEY = 'mg_notified_ids'
+const DESKTOP_KEY = 'mg_desktop_notify'
+
+function loadNotified(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(NOTIFY_KEY) ?? '[]'))
+  } catch {
+    return new Set()
+  }
+}
+
+function ReminderPoller({ onUnread }: { onUnread: (n: number) => void }) {
+  const navigate = useNavigate()
+  const { t } = useI18n()
+  useEffect(() => {
+    let stopped = false
+    const tick = async () => {
+      if (document.hidden) return
+      try {
+        const list = await remindersApi.list()
+        if (stopped) return
+        const open = list.filter((r) => r.status === 'unread')
+        onUnread(open.length)
+        const notified = loadNotified()
+        const fresh = open.filter((r) =>
+          r.snooze_until == null && !notified.has(r.id))
+        if (fresh.length > 0 &&
+            localStorage.getItem(DESKTOP_KEY) === '1' &&
+            typeof Notification !== 'undefined' &&
+            Notification.permission === 'granted') {
+          for (const r of fresh) {
+            const n = new Notification(t('reminders.title'), {
+              body: r.item_label,
+              tag: r.id,
+            })
+            n.onclick = () => {
+              window.focus()
+              navigate(REMINDER_ROUTES[r.source_type])
+            }
+          }
+        }
+        for (const r of fresh) notified.add(r.id)
+        // 只保留当前打开集合的 id，防无限增长
+        const openIds = new Set(list.map((r) => r.id))
+        localStorage.setItem(NOTIFY_KEY,
+          JSON.stringify([...notified].filter((id) => openIds.has(id))))
+      } catch {
+        // 轮询失败静默：下轮再试
+      }
+    }
+    tick()
+    const timer = window.setInterval(tick, 60000)
+    const onVis = () => { if (!document.hidden) tick() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVis)
+    }
+  }, [navigate, onUnread, t])
+  return null
 }
 
 function Notifier() {
@@ -80,6 +152,8 @@ function AuthPanel({ auth, refresh }: { auth: AuthStatus; refresh: () => void })
 export default function Layout({ children }: { children: ReactNode }) {
   const { lang, setLang, t } = useI18n()
   const [auth, setAuth] = useState<AuthStatus | null>(null)
+  const [unread, setUnread] = useState(0)
+  const onUnread = useCallback((n: number) => setUnread(n), [])
 
   const refresh = useCallback(() => {
     authApi.status().then(setAuth).catch(() => setAuth(null))
@@ -95,6 +169,9 @@ export default function Layout({ children }: { children: ReactNode }) {
           <div className="brand">{t('common.appName')}</div>
           <nav>
             <NavLink to="/" end>{t('nav.home')}</NavLink>
+            <NavLink to="/reminders">{t('nav.reminders')}
+              {unread > 0 && <span className="badge count">{unread}</span>}
+            </NavLink>
             <NavLink to="/vehicles">{t('nav.vehicles')}</NavLink>
             <NavLink to="/odometer">{t('nav.odometer')}</NavLink>
             <NavLink to="/maintenance">{t('nav.maintenance')}</NavLink>
@@ -106,6 +183,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/inspection">{t('nav.inspection')}</NavLink>
             <NavLink to="/accidents">{t('nav.accidents')}</NavLink>
             <NavLink to="/disposal">{t('nav.disposal')}</NavLink>
+            <NavLink to="/finance">{t('nav.finance')}</NavLink>
             <NavLink to="/attachments">{t('nav.attachments')}</NavLink>
             <NavLink to="/settings">{t('nav.settings')}</NavLink>
           </nav>
@@ -121,6 +199,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <main className="content">{children}</main>
         </div>
       </div>
+      <ReminderPoller onUnread={onUnread} />
       <Notifier />
     </AuthCtx.Provider>
   )

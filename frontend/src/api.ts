@@ -401,3 +401,82 @@ export const disposalApi = {
     api<DisposalRecord>(`/api/vehicles/${vehicleId}/disposal`,
       { method: 'POST', body: JSON.stringify(body) }),
 }
+
+export type TxnDirection = 'expense' | 'income'
+
+export interface Transaction {
+  id: string
+  vehicle_id: string
+  txn_date: string
+  direction: TxnDirection
+  category: string
+  amount_cents: number
+  ref_table: string | null
+  ref_id: string | null
+  notes: string | null
+  created_at: string
+}
+
+export const transactionApi = {
+  list: (vehicleId?: string) =>
+    api<Transaction[]>(`/api/transactions${vehicleId ? `?vehicle_id=${vehicleId}` : ''}`),
+  create: (body: Record<string, unknown>) =>
+    api<Transaction>('/api/transactions',
+      { method: 'POST', body: JSON.stringify(body) }),
+  summary: () =>
+    api<{
+      by_year: { year: string; expense_cents: number; income_cents: number }[]
+      by_category: { category: string; expense_cents: number; income_cents: number }[]
+      by_vehicle: { vehicle_id: string; expense_cents: number; income_cents: number }[]
+      lifecycle: { expense_cents: number; income_cents: number; net_cents: number }
+      coverage: { txn_count: number; first_date: string | null; last_date: string | null }
+    }>('/api/transactions/summary'),
+}
+
+// ---- Phase 4 提醒 ----
+export type ReminderSource = 'maintenance' | 'fault' | 'insurance' | 'inspection'
+export type ReminderStatus = 'unread' | 'read' | 'snoozed' | 'done'
+
+export interface Reminder {
+  id: string
+  source_type: ReminderSource
+  source_id: string
+  vehicle_id: string
+  item_label: string
+  due_date: string | null
+  due_odometer: number | null
+  status: ReminderStatus
+  snooze_until: string | null
+  fired_at: string
+  created_at: string
+  overdue: boolean
+}
+
+export const remindersApi = {
+  list: () => api<Reminder[]>('/api/reminders'),
+  update: (id: string, body: { status: string; snooze_until?: string }) =>
+    api<Reminder>(`/api/reminders/${id}`,
+      { method: 'PATCH', body: JSON.stringify(body) }),
+}
+
+export type RuleSource = 'custom' | 'reference'
+
+export interface MaintenanceRule {
+  id: string
+  vehicle_id: string
+  item: string
+  interval_days: number | null
+  interval_km: number | null
+  lead_days: number | null
+  source: RuleSource
+  notes: string | null
+  created_at: string
+}
+
+export const rulesApi = {
+  list: (vehicleId: string) =>
+    api<MaintenanceRule[]>(`/api/vehicles/${vehicleId}/rules`),
+  create: (vehicleId: string, body: Record<string, unknown>) =>
+    api<MaintenanceRule>(`/api/vehicles/${vehicleId}/rules`,
+      { method: 'POST', body: JSON.stringify(body) }),
+}

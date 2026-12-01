@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 PowerType = Literal["gasoline", "diesel", "ev", "phev", "hybrid", "other"]
 VehicleStatus = Literal["active", "sold", "scrapped", "removed"]
@@ -320,3 +320,49 @@ class TransactionIn(BaseModel):
         if d == "income" and v not in INCOME_CATEGORIES:
             raise ValueError("not_an_income_category")
         return v
+
+
+class MaintenanceRuleIn(BaseModel):
+    """保养周期规则（spec 十章）。时间/里程双条件，达任一触发；
+    厂家参考与用户自定义分开保存（source 字段，互不覆盖）；
+    无可靠里程不得凭空推算里程到期日——服务端只用真实 odometer 日志计算。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item: str = Field(min_length=1, max_length=200)
+    interval_days: Optional[int] = Field(default=None, gt=0)
+    interval_km: Optional[int] = Field(default=None, gt=0)
+    lead_days: Optional[int] = Field(default=None, ge=0)
+    source: Literal["custom", "reference"] = "custom"
+    notes: Optional[str] = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def _at_least_one_interval(self):
+        if self.interval_days is None and self.interval_km is None:
+            raise ValueError("no_interval")
+        return self
+
+    @field_validator("item")
+    @classmethod
+    def _item_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("blank")
+        return v
+
+
+class ReminderPatchIn(BaseModel):
+    """提醒状态更新：已读/延后/已完成。延后必须带日期；非法跃迁 422。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["read", "snoozed", "done"]
+    snooze_until: Optional[date] = None
+
+    @model_validator(mode="after")
+    def _snooze_requires_date(self):
+        if self.status == "snoozed" and self.snooze_until is None:
+            raise ValueError("snooze_requires_date")
+        if self.status != "snoozed" and self.snooze_until is not None:
+            raise ValueError("snooze_date_only_for_snooze")
+        return self

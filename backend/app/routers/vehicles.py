@@ -176,11 +176,12 @@ def delete_vehicle(
             detail={"code": "confirm_required",
                     "message": "permanent delete requires confirm=true"},
         )
-    # 统一约束（审计整改）：新业务模块（故障/维修/零部件/能源/保险/年检/事故）落地时，
-    # 必须加入 BUSINESS_TABLES 及附件引用检查，否则彻底删除会因外键失败。
-    # 顺序按外键依赖：被引用的表在后（component_records 引用 repairs/maintenance）
+    # 统一约束（审计整改）：新业务模块落地时必须加入 BUSINESS_TABLES 及附件引用检查，
+    # 否则彻底删除会因外键失败。顺序按外键依赖：被引用的表在后
+    # （component_records 引用 repairs/maintenance；reminders 引用 vehicles）。
     BUSINESS_TABLES = ["component_records", "vehicle_odometer_logs",
-                       "maintenance_records", "fault_records", "repair_records", "energy_records", "insurance_records", "inspection_records", "accident_records", "disposal_records"]
+                       "maintenance_records", "fault_records", "repair_records", "energy_records", "insurance_records", "inspection_records", "accident_records", "disposal_records",
+                       "maintenance_rules", "reminders"]
     # 仅含 attachment_id 列的表才参与附件收集；新模块无附件列时只加 BUSINESS_TABLES
     ATTACH_COL_TABLES = ["vehicle_odometer_logs", "maintenance_records",
                          "fault_records", "repair_records", "insurance_records", "inspection_records", "accident_records"]

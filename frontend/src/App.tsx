@@ -5,7 +5,9 @@ import Components from './pages/Components'
 import Accidents from './pages/Accidents'
 import Disposal from './pages/Disposal'
 import Energy from './pages/Energy'
+import Finance from './pages/Finance'
 import Faults from './pages/Faults'
+import Reminders from './pages/Reminders'
 import Repairs from './pages/Repairs'
 import Home from './pages/Home'
 import Inspection from './pages/Inspection'
@@ -36,6 +38,8 @@ export default function App() {
         <Route path="/inspection" element={<Inspection />} />
         <Route path="/accidents" element={<Accidents />} />
         <Route path="/disposal" element={<Disposal />} />
+        <Route path="/reminders" element={<Reminders />} />
+        <Route path="/finance" element={<Finance />} />
         <Route path="/attachments" element={<Attachments />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />

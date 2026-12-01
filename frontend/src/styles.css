@@ -223,3 +223,21 @@ button.danger:hover { border-color: var(--danger); }
   .auth-panel { display: none; }
   .topbar { padding: 8px 12px; }
 }
+
+/* ---- Phase 4 提醒 ---- */
+.badge.count { margin-left: 6px; border-color: #d06a5a; color: #d06a5a; }
+.badge.src-maintenance { border-color: #6a9fd0; color: #6a9fd0; }
+.badge.src-fault { border-color: #d0a44a; color: #d0a44a; }
+.badge.src-insurance { border-color: #7bb87f; color: #7bb87f; }
+.badge.src-inspection { border-color: #b085d0; color: #b085d0; }
+.badge.rm-unread { border-color: #d06a5a; color: #d06a5a; }
+.badge.rm-read { border-color: var(--muted); color: var(--muted); }
+.badge.rm-snoozed { border-color: #d0a44a; color: #d0a44a; }
+.row-overdue td { background: rgba(208, 106, 90, 0.08); }
+.reminder-list { margin: 0; padding-left: 0; list-style: none; }
+.reminder-list li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.reminder-list li:last-child { border-bottom: none; }
+.row-actions { white-space: nowrap; }
+.row-actions button { margin-right: 6px; }
+.snooze-form { display: inline-flex; gap: 6px; align-items: center; }
+.switch-row { display: flex; gap: 8px; align-items: center; }

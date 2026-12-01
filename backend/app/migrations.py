@@ -315,3 +315,35 @@ ALTER TABLE inspection_records ADD COLUMN transaction_id TEXT;
 ALTER TABLE accident_records ADD COLUMN transaction_id TEXT;
 ALTER TABLE component_records ADD COLUMN transaction_id TEXT;
 """))
+
+MIGRATIONS.append((15, """
+CREATE TABLE IF NOT EXISTS maintenance_rules (
+  id TEXT PRIMARY KEY,
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  item TEXT NOT NULL,
+  interval_days INTEGER CHECK (interval_days IS NULL OR interval_days > 0),
+  interval_km INTEGER CHECK (interval_km IS NULL OR interval_km > 0),
+  lead_days INTEGER CHECK (lead_days IS NULL OR lead_days >= 0),
+  source TEXT NOT NULL DEFAULT 'custom' CHECK (source IN ('custom','reference')),
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  CHECK (interval_days IS NOT NULL OR interval_km IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS idx_rules_vehicle ON maintenance_rules(vehicle_id);
+
+CREATE TABLE IF NOT EXISTS reminders (
+  id TEXT PRIMARY KEY,
+  source_type TEXT NOT NULL CHECK (source_type IN ('maintenance','fault','insurance','inspection')),
+  source_id TEXT NOT NULL,
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  item_label TEXT NOT NULL,
+  due_date TEXT,
+  due_odometer INTEGER,
+  status TEXT NOT NULL DEFAULT 'unread' CHECK (status IN ('unread','read','snoozed','done')),
+  snooze_until TEXT,
+  fired_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_reminders_open
+  ON reminders(source_type, source_id) WHERE status != 'done';
+"""))
