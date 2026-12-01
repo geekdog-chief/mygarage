@@ -91,3 +91,16 @@ class OdometerLogIn(BaseModel):
     source: OdometerSource = "manual"
     attachment_id: Optional[str] = None
     notes: Optional[str] = Field(default=None, max_length=500)
+
+
+class MaintenanceRecordIn(BaseModel):
+    """保养记录录入。金额整数分；odometer/amount_cents 可空——NULL=未记录，0=确认零。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    record_date: date
+    odometer: Optional[int] = Field(default=None, ge=0)
+    item: str = Field(min_length=1, max_length=200)
+    amount_cents: Optional[int] = Field(default=None, ge=0)
+    attachment_id: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=500)

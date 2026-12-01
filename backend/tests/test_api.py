@@ -61,7 +61,7 @@ class SystemTests(ApiTestBase):
         conn = sqlite3.connect(str(config.db_file(self.paths)))
         try:
             versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations")]
-            self.assertEqual(versions, [1, 2, 3])
+            self.assertEqual(versions, [1, 2, 3, 4])
         finally:
             conn.close()
 

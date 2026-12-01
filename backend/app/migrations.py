@@ -98,3 +98,22 @@ CREATE TABLE IF NOT EXISTS vehicle_odometer_logs (
 CREATE INDEX IF NOT EXISTS idx_odometer_vehicle_date
   ON vehicle_odometer_logs(vehicle_id, record_date);
 """))
+
+
+MIGRATIONS.append((4, """
+CREATE TABLE IF NOT EXISTS maintenance_records (
+  id TEXT PRIMARY KEY,
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  record_date TEXT NOT NULL,
+  odometer INTEGER CHECK (odometer IS NULL OR odometer >= 0),
+  item TEXT NOT NULL,
+  amount_cents INTEGER CHECK (amount_cents IS NULL OR amount_cents >= 0),
+  component_id TEXT,
+  transaction_id TEXT,
+  attachment_id TEXT REFERENCES attachments(id),
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_maintenance_vehicle_date
+  ON maintenance_records(vehicle_id, record_date);
+"""))

@@ -137,5 +137,14 @@
   "odometer.src.app_screenshot": "App screenshot",
   "odometer.src.import": "Import",
   "odometer.add": "Add reading",
-  "odometer.appendOnly": "History is append-only; to correct a mistake, add a new reading and note it."
+  "odometer.appendOnly": "History is append-only; to correct a mistake, add a new reading and note it.",
+  "nav.maintenance": "Maintenance",
+  "maintenance.title": "Maintenance Records",
+  "maintenance.recordDate": "Date",
+  "maintenance.item": "Service Item",
+  "maintenance.odometer": "Odometer (km)",
+  "maintenance.amount": "Cost (CNY)",
+  "maintenance.add": "Add Record",
+  "maintenance.appendOnly": "History is append-only: no edit or delete. If wrong, add a correcting record with a note.",
+  "common.optional": "optional"
 }

@@ -179,3 +179,25 @@ export const odometerApi = {
     api<OdometerLog>(`/api/vehicles/${vehicleId}/odometer`,
       { method: 'POST', body: JSON.stringify(body) }),
 }
+
+export interface MaintenanceRecord {
+  id: string
+  vehicle_id: string
+  record_date: string
+  odometer: number | null
+  item: string
+  amount_cents: number | null
+  component_id: string | null
+  transaction_id: string | null
+  attachment_id: string | null
+  notes: string | null
+  created_at: string
+}
+
+export const maintenanceApi = {
+  list: (vehicleId: string) =>
+    api<MaintenanceRecord[]>(`/api/vehicles/${vehicleId}/maintenance`),
+  create: (vehicleId: string, body: Record<string, unknown>) =>
+    api<MaintenanceRecord>(`/api/vehicles/${vehicleId}/maintenance`,
+      { method: 'POST', body: JSON.stringify(body) }),
+}

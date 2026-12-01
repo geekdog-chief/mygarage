@@ -137,5 +137,14 @@
   "odometer.src.app_screenshot": "车机 App 截图",
   "odometer.src.import": "导入",
   "odometer.add": "录入里程",
-  "odometer.appendOnly": "里程历史为追加式记录，不可修改或删除；录错请补录一条正确记录并在备注注明。"
+  "odometer.appendOnly": "里程历史为追加式记录，不可修改或删除；录错请补录一条正确记录并在备注注明。",
+  "nav.maintenance": "保养",
+  "maintenance.title": "保养记录",
+  "maintenance.recordDate": "日期",
+  "maintenance.item": "保养项目",
+  "maintenance.odometer": "保养时里程 (km)",
+  "maintenance.amount": "费用 (元)",
+  "maintenance.add": "添加记录",
+  "maintenance.appendOnly": "保养历史为追加式记录，不可修改或删除；录错请补录一条正确记录并在备注注明。",
+  "common.optional": "可选"
 }
