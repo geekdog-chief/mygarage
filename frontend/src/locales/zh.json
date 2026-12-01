@@ -237,5 +237,18 @@
   "insurance.daysLeft": "距到期",
   "insurance.expired": "已过期",
   "insurance.add": "添加保单",
-  "insurance.days": "天"
+  "insurance.days": "天",
+  "nav.inspection": "年检",
+  "inspection.title": "年检记录",
+  "inspection.date": "年检日期",
+  "inspection.result": "结果",
+  "inspection.pass": "通过",
+  "inspection.fail": "未通过",
+  "inspection.next": "下次到期",
+  "inspection.doc": "年检材料附件",
+  "inspection.attached": "已选材料",
+  "inspection.daysLeft": "距到期",
+  "inspection.days": "天",
+  "inspection.expired": "已过期",
+  "inspection.add": "添加年检"
 }

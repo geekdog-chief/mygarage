@@ -237,5 +237,18 @@
   "insurance.daysLeft": "Days Left",
   "insurance.expired": "Expired",
   "insurance.add": "Add Policy",
-  "insurance.days": "days"
+  "insurance.days": "days",
+  "nav.inspection": "Inspection",
+  "inspection.title": "Inspection Records",
+  "inspection.date": "Inspection Date",
+  "inspection.result": "Result",
+  "inspection.pass": "Pass",
+  "inspection.fail": "Fail",
+  "inspection.next": "Next Due",
+  "inspection.doc": "Document",
+  "inspection.attached": "Document attached",
+  "inspection.daysLeft": "Days Left",
+  "inspection.days": "days",
+  "inspection.expired": "Expired",
+  "inspection.add": "Add Inspection"
 }

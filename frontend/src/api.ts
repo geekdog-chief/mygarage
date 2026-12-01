@@ -340,3 +340,22 @@ export const insuranceApi = {
     api<InsuranceRecord>(`/api/vehicles/${vehicleId}/insurance`,
       { method: 'POST', body: JSON.stringify(body) }),
 }
+
+export interface InspectionRecord {
+  id: string
+  vehicle_id: string
+  inspect_date: string
+  result: 'pass' | 'fail'
+  next_date: string | null
+  attachment_id: string | null
+  notes: string | null
+  created_at: string
+}
+
+export const inspectionApi = {
+  list: (vehicleId: string) =>
+    api<InspectionRecord[]>(`/api/vehicles/${vehicleId}/inspections`),
+  create: (vehicleId: string, body: Record<string, unknown>) =>
+    api<InspectionRecord>(`/api/vehicles/${vehicleId}/inspections`,
+      { method: 'POST', body: JSON.stringify(body) }),
+}

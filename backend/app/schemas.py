@@ -244,3 +244,15 @@ class InsuranceRecordIn(BaseModel):
         if start is not None and v < start:
             raise ValueError("end_before_start")
         return v
+
+
+class InspectionRecordIn(BaseModel):
+    """年检记录。结果 pass/fail；下次到期可空（未通过时下次待定）。提醒归 Phase 4。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    inspect_date: date
+    result: Literal["pass", "fail"]
+    next_date: Optional[date] = None
+    attachment_id: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=500)
