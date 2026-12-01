@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from . import config
 from .db import db_session, init_db
 from .routers import attachments, auth as auth_router
+from .routers import energy as energy_router
 from .routers import components as components_router
 from .routers import faults as faults_router
 from .routers import maintenance as maintenance_router
@@ -73,6 +74,7 @@ def create_app(paths: dict | None = None) -> FastAPI:
     app.include_router(faults_router.router, prefix="/api")
     app.include_router(repairs_router.router, prefix="/api")
     app.include_router(components_router.router, prefix="/api")
+    app.include_router(energy_router.router, prefix="/api")
 
     if dist is not None:
         assets = dist / "assets"

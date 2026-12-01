@@ -1,7 +1,7 @@
 """Pydantic 模型。NULL 与 0 的区分在这里保证：Optional 字段未提供或为 null 存 NULL，显式 0 存 0。"""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -198,3 +198,18 @@ class ComponentRecordIn(BaseModel):
         if not v:
             raise ValueError("blank_name")
         return v
+
+
+class EnergyRecordIn(BaseModel):
+    """能源记录。单价可自动计算：金额与量齐全且未填单价时，服务端算 amount_cents/quantity。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    energy_time: datetime
+    energy_type: Literal["fuel", "charging", "other"]
+    amount_cents: Optional[int] = Field(default=None, ge=0)
+    quantity: Optional[float] = Field(default=None, ge=0)
+    unit: Optional[str] = Field(default=None, max_length=20)
+    unit_price: Optional[float] = Field(default=None, ge=0)
+    is_full: bool = False
+    notes: Optional[str] = Field(default=None, max_length=500)

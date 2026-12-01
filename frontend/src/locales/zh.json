@@ -206,5 +206,20 @@
   "components.sourceRequired": "必须选择来源记录",
   "components.noOrphan": "零部件必须经维修或保养记录引用，禁止游离记录。",
   "components.add": "添加零部件",
-  "components.source": "来源 / 更换历史"
+  "components.source": "来源 / 更换历史",
+  "nav.energy": "能源",
+  "energy.title": "能源记录",
+  "energy.time": "时间",
+  "energy.type": "能源类型",
+  "energy.t.fuel": "燃油",
+  "energy.t.charging": "充电",
+  "energy.t.other": "其他",
+  "energy.amount": "金额 (元)",
+  "energy.quantity": "量",
+  "energy.unit": "单位",
+  "energy.unitPrice": "单价 (元/单位)",
+  "energy.isFull": "满充/加满",
+  "energy.fullMark": "满",
+  "energy.autoPrice": "金额与量齐全时单价自动计算。",
+  "energy.add": "添加能源记录"
 }

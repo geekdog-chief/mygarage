@@ -180,7 +180,7 @@ def delete_vehicle(
     # 必须加入 BUSINESS_TABLES 及附件引用检查，否则彻底删除会因外键失败。
     # 顺序按外键依赖：被引用的表在后（component_records 引用 repairs/maintenance）
     BUSINESS_TABLES = ["component_records", "vehicle_odometer_logs",
-                       "maintenance_records", "fault_records", "repair_records"]
+                       "maintenance_records", "fault_records", "repair_records", "energy_records"]
     # 仅含 attachment_id 列的表才参与附件收集；新模块无附件列时只加 BUSINESS_TABLES
     ATTACH_COL_TABLES = ["vehicle_odometer_logs", "maintenance_records",
                          "fault_records", "repair_records"]

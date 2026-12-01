@@ -192,3 +192,23 @@ CREATE TABLE IF NOT EXISTS component_records (
 CREATE INDEX IF NOT EXISTS idx_components_vehicle
   ON component_records(vehicle_id, created_at);
 """))
+
+
+MIGRATIONS.append((8, """
+CREATE TABLE IF NOT EXISTS energy_records (
+  id TEXT PRIMARY KEY,
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  energy_time TEXT NOT NULL,
+  energy_type TEXT NOT NULL CHECK (energy_type IN ('fuel','charging','other')),
+  amount_cents INTEGER CHECK (amount_cents IS NULL OR amount_cents >= 0),
+  quantity REAL CHECK (quantity IS NULL OR quantity >= 0),
+  unit TEXT,
+  unit_price REAL,
+  is_full INTEGER NOT NULL DEFAULT 0 CHECK (is_full IN (0,1)),
+  transaction_id TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_energy_vehicle_time
+  ON energy_records(vehicle_id, energy_time);
+"""))

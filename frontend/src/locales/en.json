@@ -206,5 +206,20 @@
   "components.sourceRequired": "Source record required",
   "components.noOrphan": "Parts must reference a repair or maintenance record. Orphan records forbidden.",
   "components.add": "Add Part",
-  "components.source": "Source / History"
+  "components.source": "Source / History",
+  "nav.energy": "Energy",
+  "energy.title": "Energy Records",
+  "energy.time": "Time",
+  "energy.type": "Energy Type",
+  "energy.t.fuel": "Fuel",
+  "energy.t.charging": "Charging",
+  "energy.t.other": "Other",
+  "energy.amount": "Amount (CNY)",
+  "energy.quantity": "Quantity",
+  "energy.unit": "Unit",
+  "energy.unitPrice": "Unit Price",
+  "energy.isFull": "Full",
+  "energy.fullMark": "Full",
+  "energy.autoPrice": "Unit price auto-calculated when amount and quantity are both provided.",
+  "energy.add": "Add Energy Record"
 }

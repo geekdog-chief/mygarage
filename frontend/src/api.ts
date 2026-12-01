@@ -293,3 +293,28 @@ export const componentsApi = {
     api<ComponentRecord>(`/api/vehicles/${vehicleId}/components`,
       { method: 'POST', body: JSON.stringify(body) }),
 }
+
+export type EnergyType = 'fuel' | 'charging' | 'other'
+
+export interface EnergyRecord {
+  id: string
+  vehicle_id: string
+  energy_time: string
+  energy_type: EnergyType
+  amount_cents: number | null
+  quantity: number | null
+  unit: string | null
+  unit_price: number | null
+  is_full: 0 | 1
+  transaction_id: string | null
+  notes: string | null
+  created_at: string
+}
+
+export const energyApi = {
+  list: (vehicleId: string) =>
+    api<EnergyRecord[]>(`/api/vehicles/${vehicleId}/energy`),
+  create: (vehicleId: string, body: Record<string, unknown>) =>
+    api<EnergyRecord>(`/api/vehicles/${vehicleId}/energy`,
+      { method: 'POST', body: JSON.stringify(body) }),
+}
