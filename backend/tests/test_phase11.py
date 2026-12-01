@@ -142,7 +142,7 @@ class PurchaseCostTests(Base):
             self.assertIsNone(data[f])
         versions = [row[0] for row in connect(config.db_file(up_paths)).execute(
             "SELECT version FROM schema_migrations")]
-        self.assertEqual(sorted(versions), [1, 2])
+        self.assertEqual(sorted(versions), [1, 2, 3])
 
 
 class AuthTests(Base):

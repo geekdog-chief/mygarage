@@ -80,3 +80,21 @@ ALTER TABLE vehicles ADD COLUMN options_accessories_cents INTEGER
 ALTER TABLE vehicles ADD COLUMN loan_interest_cents INTEGER
   CHECK (loan_interest_cents IS NULL OR loan_interest_cents >= 0);
 """))
+
+
+MIGRATIONS.append((3, """
+CREATE TABLE IF NOT EXISTS vehicle_odometer_logs (
+  id TEXT PRIMARY KEY,
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  record_date TEXT NOT NULL,
+  odometer INTEGER NOT NULL CHECK (odometer >= 0),
+  source TEXT NOT NULL DEFAULT 'manual'
+    CHECK (source IN ('manual','dashboard_photo','app_screenshot','import')),
+  attachment_id TEXT REFERENCES attachments(id),
+  is_confirmed INTEGER NOT NULL DEFAULT 1,
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_odometer_vehicle_date
+  ON vehicle_odometer_logs(vehicle_id, record_date);
+"""))

@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './Layout'
 import Attachments from './pages/Attachments'
 import Home from './pages/Home'
+import Odometer from './pages/Odometer'
 import Settings from './pages/Settings'
 import VehicleDetail from './pages/VehicleDetail'
 import VehicleForm from './pages/VehicleForm'
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="/vehicles/new" element={<VehicleForm mode="new" />} />
         <Route path="/vehicles/:id" element={<VehicleDetail />} />
         <Route path="/vehicles/:id/edit" element={<VehicleForm mode="edit" />} />
+        <Route path="/odometer" element={<Odometer />} />
         <Route path="/attachments" element={<Attachments />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />

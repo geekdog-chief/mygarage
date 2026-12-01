@@ -23,11 +23,11 @@ if getattr(sys, "frozen", False):
             pass
 
     if sys.stdout is None:
-        sys.stdout = _NullStream()
+        sys.stdout = _NullStream()  # type: ignore[assignment]
     if sys.stderr is None:
-        sys.stderr = _NullStream()
+        sys.stderr = _NullStream()  # type: ignore[assignment]
     if sys.stdin is None:
-        sys.stdin = _NullStream()
+        sys.stdin = _NullStream()  # type: ignore[assignment]
 
 import threading
 import webbrowser

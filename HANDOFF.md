@@ -1,0 +1,41 @@
+# My Garage — 新窗口交接文档
+
+> 本文件面向任何新接手的 AI 窗口。读完本文件 + docs/spec-v1.0.md（需求原文）即可开工，无需历史对话。
+
+## 一句话定义
+私人车辆全生命周期管理工具，Windows PC 本机离线运行，技术栈 Python+FastAPI+SQLite(WAL) / React+Vite+TS / PyInstaller 打包 exe。GitHub 私有仓库：https://github.com/geekdog-chief/mygarage
+
+## 不可违反的需求定稿（用户裁决，2026-11-28）
+1. 纯本机离线：仅监听 127.0.0.1，无手机/局域网/公网访问。对外分享唯一方式 = 软件内"导出分享图"PNG（前端 Canvas，share.ts）。
+2. 金额一律整数分（cents）存储；NULL≠0≠未记录；估算≠真实；AI 候选≠正式数据；折旧不进现金账本。
+3. 里程与各类业务历史为追加式，无修改/删除端点（405 锁定），更正靠补录。
+4. 无假按钮；导航只放已实现模块。
+5. 写授权保留：编辑密码 PBKDF2 存数据目录 config/，HttpOnly HMAC Cookie 会话；非回环绑定必须先设密码（assert_binding_safe）。
+6. 禁止：重构、新依赖、改历史迁移、改已冻结模块（无裁决不动）。
+
+## 分工
+用户=产品负责人；ChatGPT=架构裁决（需求冲突时以裁决书为准）；Kimi=代码实施。每模块交付：zip + 测试结果 + 用户验收，走七步（实现→单测→功能测试→库检→前端检→回归→Git）。
+
+## 当前进度（截至 2026-11-28）
+- Phase 1（基础）已冻结验收：车辆档案、附件（UUID 命名、预览白名单 png/jpeg/webp/gif）、购车成本六字段、图片预览、分享图、中英双语、深色主题、写授权、移动端只读（useIsMobile 拦截表单直链）。
+- Phase 2（业务记录）1/10 完成：**里程记录**已交付，待用户实机验收。
+- Phase 2 剩余顺序：保养 → 故障 → 维修 → 零部件 → 能源 → 保险 → 年检 → 事故 → 出售报废。
+- Phase 3 财务 / Phase 4 提醒 / Phase 5 AI 录入 / Phase 6 备份恢复，均未开始。
+
+## 本地 AI 环境（用户实机核验，2026-11-28）
+- Ollama 0.40.18 @ http://127.0.0.1:11434；模型 gemma4:latest（6.6G，默认）、gemma4:12b（8G）。
+- 视觉能力实测通过（地图识别）。已知：经第三方聊天界面会问出日语 → 接入时提示词必须固定简体中文 + 结构化 JSON。
+- Phase 5 才接 AI；调用走 Model Adapter（provider/base_url/model_name 配置位，不硬编码）。
+
+## Windows 打包踩坑清单（实机验证过）
+1. venv 内先 `pip install -r requirements.txt` 再装 pyinstaller，否则缺 uvicorn。
+2. run.py 已含 NullStream 补丁：PyInstaller console=False 下 sys.stdout 为 None，uvicorn 的 isatty() 会崩——补丁必须在 import uvicorn 之前，已就位勿动。
+3. 重打包前必须 `Get-Process mygarage | Stop-Process -Force` 杀进程，否则 PermissionError 5。
+4. 一切命令在 `backend\` 目录执行；venv 是 `backend\.venv`（根目录曾有空壳 .venv，勿混淆）。
+5. 打包后 `xcopy /E /I /Y ..\frontend\dist dist\mygarage\frontend\dist`；分发整个 `dist\mygarage\` 文件夹。
+
+## 测试与质量基线
+后端 `cd backend && python -m unittest discover -s tests -v` 当前 31/31。前端 `npm ci && npm run typecheck && npm run build`。E2E 用 Playwright + 真实 uvicorn 服务截图验证（单测测不出的问题：sqlite 跨线程关闭、isatty、权限边界）。
+
+## 开工指令模板（新窗口第一步）
+用户说"开工模块 X"时：①读 docs/spec-v1.0.md 对应章节；②追加迁移（只 ALTER/CREATE 新表）；③后端 API+测试；④前端页面+导航+i18n 中英；⑤tsc+构建+E2E；⑥打 zip 交付并更新本文件进度段。

@@ -49,6 +49,22 @@
 ## 迁移历史
 - V1：attachments / vehicles / app_settings（基础档案）
 - V2：vehicles 追加 5 个购车成本字段（仅 ALTER，幂等）
+- V3：vehicle_odometer_logs（里程，追加式，无修改/删除端点）
+
+## vehicle_odometer_logs（里程记录，迁移 003）
+| 列 | 类型 | 说明 |
+|---|---|---|
+| id | TEXT PK (UUID) | |
+| vehicle_id | TEXT NOT NULL FK→vehicles | |
+| record_date | TEXT NOT NULL | 记录日期，禁止未来日期 |
+| odometer | INTEGER NOT NULL | 里程 km，>= 0 |
+| source | TEXT | manual/dashboard_photo/app_screenshot/import（AI 来源值预留） |
+| attachment_id | TEXT NULL FK→attachments | 原始附件 |
+| is_confirmed | INTEGER | 当前显示值只取已确认记录 |
+| notes | TEXT NULL | |
+| created_at | TEXT | |
+
+追加式：不提供修改/删除端点（405），更正靠补录新记录。
 
 ## app_settings（全局键值设置）
 | 列 | 类型 | 说明 |

@@ -123,5 +123,19 @@
   "share.generated": "生成时间",
   "share.footer": "My Garage · 离线个人车辆管理工具",
   "attachments.preview": "预览",
-  "mobile.readonly": "手机端仅支持查看，请在 PC 端编辑。"
+  "mobile.readonly": "手机端仅支持查看，请在 PC 端编辑。",
+  "nav.odometer": "里程",
+  "odometer.title": "里程记录",
+  "odometer.current": "当前里程",
+  "odometer.noData": "暂无里程记录",
+  "odometer.staleHint": "已 {n} 天未更新里程，数据可能滞后",
+  "odometer.recordDate": "记录日期",
+  "odometer.value": "里程 (km)",
+  "odometer.source": "来源",
+  "odometer.src.manual": "手动录入",
+  "odometer.src.dashboard_photo": "仪表盘照片",
+  "odometer.src.app_screenshot": "车机 App 截图",
+  "odometer.src.import": "导入",
+  "odometer.add": "录入里程",
+  "odometer.appendOnly": "里程历史为追加式记录，不可修改或删除；录错请补录一条正确记录并在备注注明。"
 }

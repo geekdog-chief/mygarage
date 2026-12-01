@@ -123,5 +123,19 @@
   "share.generated": "Generated",
   "share.footer": "My Garage · offline personal vehicle manager",
   "attachments.preview": "Preview",
-  "mobile.readonly": "Mobile is read-only. Please edit on PC."
+  "mobile.readonly": "Mobile is read-only. Please edit on PC.",
+  "nav.odometer": "Odometer",
+  "odometer.title": "Odometer logs",
+  "odometer.current": "Current odometer",
+  "odometer.noData": "No odometer logs yet",
+  "odometer.staleHint": "Odometer not updated for {n} days; data may be stale",
+  "odometer.recordDate": "Record date",
+  "odometer.value": "Odometer (km)",
+  "odometer.source": "Source",
+  "odometer.src.manual": "Manual entry",
+  "odometer.src.dashboard_photo": "Dashboard photo",
+  "odometer.src.app_screenshot": "App screenshot",
+  "odometer.src.import": "Import",
+  "odometer.add": "Add reading",
+  "odometer.appendOnly": "History is append-only; to correct a mistake, add a new reading and note it."
 }

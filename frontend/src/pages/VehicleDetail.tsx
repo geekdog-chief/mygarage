@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  ApiError, attachmentApi, purchaseCostSummary, vehicleApi, type Vehicle,
+  ApiError, attachmentApi, odometerApi, purchaseCostSummary, vehicleApi, type Vehicle,
 } from '../api'
 import { useI18n } from '../i18n'
 import { useAuth } from '../Layout'
@@ -28,11 +28,15 @@ export default function VehicleDetail() {
   const { t } = useI18n()
   const { canEdit } = useAuth()
   const [vehicle, setVehicle] = useState<Vehicle | null>(null)
+  const [currentOdo, setCurrentOdo] = useState<number | null>(null)
   const [error, setError] = useState<string>('')
 
   const load = useCallback(() => {
     if (!id) return
     vehicleApi.get(id).then(setVehicle).catch((e: ApiError) => setError(e.code))
+    odometerApi.current(id).then((r) => {
+      setCurrentOdo(r.current ? r.current.odometer : null)
+    }).catch(() => {})
   }, [id])
   useEffect(load, [load])
 
@@ -112,6 +116,7 @@ export default function VehicleDetail() {
             <tr><th>{t('vehicles.powerType')}</th><td>{t(`power.${vehicle.power_type}`)}</td></tr>
             <tr><th>{t('vehicles.purchaseDate')}</th><td>{vehicle.purchase_date ?? t('common.notFilled')}</td></tr>
             <tr><th>{t('vehicles.purchaseOdometer')}</th><td>{vehicle.purchase_odometer ?? t('common.notFilled')}</td></tr>
+            <tr><th>{t('odometer.current')}</th><td>{currentOdo !== null ? `${currentOdo.toLocaleString()} km` : t('common.notFilled')}</td></tr>
             <tr><th>{t('vehicles.createdAt')}</th><td>{vehicle.created_at}</td></tr>
             {(vehicle.status === 'sold' || vehicle.status === 'scrapped') && (
               <tr><th>{t('vehicles.disposedAt')}</th><td>{vehicle.disposed_at ?? t('common.notFilled')}</td></tr>

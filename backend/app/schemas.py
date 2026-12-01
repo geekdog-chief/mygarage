@@ -78,3 +78,16 @@ class AttachmentIn(BaseModel):
 class SettingsIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     language: UiLanguage
+
+
+OdometerSource = Literal["manual", "dashboard_photo", "app_screenshot", "import"]
+
+
+class OdometerLogIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    record_date: date
+    odometer: int = Field(ge=0)
+    source: OdometerSource = "manual"
+    attachment_id: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=500)

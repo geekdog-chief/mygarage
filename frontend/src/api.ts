@@ -157,3 +157,25 @@ export function purchaseCostSummary(v: Vehicle) {
     complete: known.length === COST_FIELDS.length,
   }
 }
+
+export interface OdometerLog {
+  id: string
+  vehicle_id: string
+  record_date: string
+  odometer: number
+  source: string
+  attachment_id: string | null
+  is_confirmed: number
+  notes: string | null
+  created_at: string
+}
+
+export const odometerApi = {
+  list: (vehicleId: string) => api<OdometerLog[]>(`/api/vehicles/${vehicleId}/odometer`),
+  current: (vehicleId: string) =>
+    api<{ current: OdometerLog | null; stale_days: number | null }>(
+      `/api/vehicles/${vehicleId}/odometer/current`),
+  create: (vehicleId: string, body: Record<string, unknown>) =>
+    api<OdometerLog>(`/api/vehicles/${vehicleId}/odometer`,
+      { method: 'POST', body: JSON.stringify(body) }),
+}
