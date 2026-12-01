@@ -46,12 +46,24 @@ export default function Repairs() {
     }).catch(() => setError(t('error.network')))
   }, [t])
 
-  const load = useCallback(() => {
+  // 车辆切换竞态保护：旧请求返回时 cancelled=true，结果直接丢弃，
+  // 避免旧车辆数据覆盖新车辆。
+  useEffect(() => {
     if (!vid) return
+    let cancelled = false
+    repairsApi.list(vid).then((r) => {
+      if (!cancelled) setRepairs(r)
+    }).catch(() => { if (!cancelled) setError(t('error.network')) })
+    faultsApi.list(vid).then((f) => {
+      if (!cancelled) setFaults(f)
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [vid, t])
+
+  const load = useCallback(() => {
     repairsApi.list(vid).then(setRepairs).catch(() => setError(t('error.network')))
     faultsApi.list(vid).then(setFaults).catch(() => {})
   }, [vid, t])
-  useEffect(load, [load])
 
   const toggleFault = (fid: string) => {
     setSelFaults((prev) => {
@@ -103,7 +115,7 @@ export default function Repairs() {
       <div className="card">
         <label>{t('vehicles.title')}
           <select value={vid} onChange={(e) => {
-            setVid(e.target.value); setAttachmentId(null); setAttachmentName('')
+            setVid(e.target.value); resetForm()
           }}>
             {vehicles.map((v) => <option key={v.id} value={v.id}>{v.brand} {v.model}</option>)}
           </select>
