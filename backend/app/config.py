@@ -11,7 +11,7 @@ DEFAULT_PORT = 8790
 MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024  # 25MB
 
 ATTACHMENT_CATEGORIES = (
-    "vehicles", "invoices", "maintenance", "faults", "repairs",
+    "vehicles", "invoices", "maintenance", "faults", "repairs", "accidents",
     "insurance", "inspection", "miscellaneous",
 )
 

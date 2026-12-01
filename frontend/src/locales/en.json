@@ -252,5 +252,20 @@
   "inspection.expired": "Expired",
   "inspection.add": "Add Inspection",
   "insurance.viewDoc": "View Policy",
-  "inspection.viewDoc": "View Document"
+  "inspection.viewDoc": "View Document",
+  "nav.accidents": "Accidents",
+  "accidents.title": "Accident Records",
+  "accidents.date": "Date",
+  "accidents.location": "Location",
+  "accidents.desc": "Description",
+  "accidents.liability": "Liability",
+  "accidents.liabilityHint": "e.g. My fault / Their fault / Shared",
+  "accidents.loss": "Loss (CNY)",
+  "accidents.counterparty": "Counterparty",
+  "accidents.counterpartyHint": "Name / Plate / Insurer",
+  "accidents.progress": "Progress",
+  "accidents.progressHint": "e.g. Reported / Assessing / Settled",
+  "accidents.photo": "Scene Photo",
+  "accidents.attached": "Photo attached",
+  "accidents.add": "Add Accident"
 }

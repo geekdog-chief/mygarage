@@ -10,7 +10,7 @@ PowerType = Literal["gasoline", "diesel", "ev", "phev", "hybrid", "other"]
 VehicleStatus = Literal["active", "sold", "scrapped", "removed"]
 UiLanguage = Literal["zh", "en"]
 AttachmentCategory = Literal[
-    "vehicles", "invoices", "maintenance", "faults", "repairs",
+    "vehicles", "invoices", "maintenance", "faults", "repairs", "accidents",
     "insurance", "inspection", "miscellaneous",
 ]
 
@@ -256,3 +256,27 @@ class InspectionRecordIn(BaseModel):
     next_date: Optional[date] = None
     attachment_id: Optional[str] = None
     notes: Optional[str] = Field(default=None, max_length=500)
+
+
+class AccidentRecordIn(BaseModel):
+    """事故记录。描述必填；损失整数分可空；责任/进度为自由文本。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    accident_date: date
+    location: Optional[str] = Field(default=None, max_length=200)
+    description: str = Field(min_length=1, max_length=2000)
+    liability: Optional[str] = Field(default=None, max_length=200)
+    loss_cents: Optional[int] = Field(default=None, ge=0)
+    counterparty: Optional[str] = Field(default=None, max_length=500)
+    progress: Optional[str] = Field(default=None, max_length=500)
+    attachment_id: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("description")
+    @classmethod
+    def _desc_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("blank_description")
+        return v

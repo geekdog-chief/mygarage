@@ -252,5 +252,20 @@
   "inspection.expired": "已过期",
   "inspection.add": "添加年检",
   "insurance.viewDoc": "查看保单",
-  "inspection.viewDoc": "查看材料"
+  "inspection.viewDoc": "查看材料",
+  "nav.accidents": "事故",
+  "accidents.title": "事故记录",
+  "accidents.date": "事故日期",
+  "accidents.location": "地点",
+  "accidents.desc": "经过描述",
+  "accidents.liability": "责任",
+  "accidents.liabilityHint": "如：我方全责 / 对方全责 / 双方责任",
+  "accidents.loss": "损失 (元)",
+  "accidents.counterparty": "对方信息",
+  "accidents.counterpartyHint": "姓名/车牌/保险公司",
+  "accidents.progress": "处理进度",
+  "accidents.progressHint": "如：已报案 / 定损中 / 已了结",
+  "accidents.photo": "现场照片",
+  "accidents.attached": "已选照片",
+  "accidents.add": "添加事故"
 }

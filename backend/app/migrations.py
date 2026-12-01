@@ -248,3 +248,23 @@ CREATE TABLE IF NOT EXISTS inspection_records (
 CREATE INDEX IF NOT EXISTS idx_inspection_vehicle_date
   ON inspection_records(vehicle_id, inspect_date);
 """))
+
+
+MIGRATIONS.append((11, """
+CREATE TABLE IF NOT EXISTS accident_records (
+  id TEXT PRIMARY KEY,
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  accident_date TEXT NOT NULL,
+  location TEXT,
+  description TEXT NOT NULL,
+  liability TEXT,
+  loss_cents INTEGER CHECK (loss_cents IS NULL OR loss_cents >= 0),
+  counterparty TEXT,
+  progress TEXT,
+  attachment_id TEXT REFERENCES attachments(id),
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_accidents_vehicle_date
+  ON accident_records(vehicle_id, accident_date);
+"""))
