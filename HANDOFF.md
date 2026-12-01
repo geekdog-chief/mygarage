@@ -18,9 +18,9 @@
 
 ## 当前进度（截至 2026-12-01）
 - Phase 1（基础）已冻结验收：车辆档案、附件（UUID 命名、预览白名单 png/jpeg/webp/gif）、购车成本六字段、图片预览、分享图、中英双语、深色主题、写授权、移动端只读。
-- Phase 2（业务记录）4/10 完成：**里程记录**（11-28）、**保养记录**（12-01，v4，ChatGPT 审计 5 项整改闭环，整改版 v3）、**故障记录**（12-01，v5，状态机六档受限 PATCH，审计 P1×2 已整改：expected_date 允许未来、PATCH model_fields_set 三分支）、**维修记录**（12-01，v6，repair_records + repair_fault_links 多对多，跨车关联 422）。
-- 统一约束：新业务模块落地时必须同步 vehicles.py 的 BUSINESS_TABLES / ATTACHMENT_REFS 与 attachments.py 的 REF_CHECKS（当前含 odometer/maintenance/faults/repairs 四表）；repair_fault_links 无 vehicle_id 列，车辆删除须先于 repair_records 显式清理。
-- Phase 2 剩余顺序：零部件 → 能源 → 保险 → 年检 → 事故 → 出售报废。
+- Phase 2（业务记录）5/10 完成：**里程记录**（11-28）、**保养记录**（12-01，v4，ChatGPT 审计 5 项整改闭环，整改版 v3）、**故障记录**（12-01，v5，状态机六档受限 PATCH，审计 P1×2 已整改：expected_date 允许未来、PATCH model_fields_set 三分支）、**维修记录**（12-01，v6，repair_records + repair_fault_links 多对多，跨车关联 422）。、**零部件目录**（12-01，v7，component_records：禁游离——必须经本车维修/保养记录引用 422、双来源、更换历史回显；车辆删除清单拆 BUSINESS_TABLES/ATTACH_COL_TABLES 两层，按外键依赖排序）。
+- 统一约束：新业务模块落地时必须同步 vehicles.py 的 BUSINESS_TABLES / ATTACHMENT_REFS 与 attachments.py 的 REF_CHECKS（当前含 odometer/maintenance/faults/repairs/component_records 五表）；repair_fault_links 无 vehicle_id 列，车辆删除须先于 repair_records 显式清理。
+- Phase 2 剩余顺序：能源 → 保险 → 年检 → 事故 → 出售报废。
 - Phase 3 财务 / Phase 4 提醒（含保养周期规则 spec 十章）/ Phase 5 AI 录入 / Phase 6 备份恢复，均未开始。
 - 遗留待办（KNOWN_ISSUES）：P1 文件删除与事务窗口（阶段末前清）、P2 保养页 UTC 日期（下次改保养模块时顺手）。
 - 测试纪律：回归必须在无 dist 干净环境跑；带 dist 结果仅作参考。

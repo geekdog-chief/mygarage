@@ -170,3 +170,25 @@ CREATE TABLE IF NOT EXISTS repair_fault_links (
 CREATE INDEX IF NOT EXISTS idx_repair_fault_links_fault
   ON repair_fault_links(fault_id);
 """))
+
+
+MIGRATIONS.append((7, """
+CREATE TABLE IF NOT EXISTS component_records (
+  id TEXT PRIMARY KEY,
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  name TEXT NOT NULL,
+  brand TEXT,
+  model TEXT,
+  part_position TEXT,
+  unit_price_cents INTEGER CHECK (unit_price_cents IS NULL OR unit_price_cents >= 0),
+  purchase_channel TEXT,
+  warranty TEXT,
+  notes TEXT,
+  repair_id TEXT REFERENCES repair_records(id),
+  maintenance_id TEXT REFERENCES maintenance_records(id),
+  created_at TEXT NOT NULL,
+  CHECK (repair_id IS NOT NULL OR maintenance_id IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS idx_components_vehicle
+  ON component_records(vehicle_id, created_at);
+"""))

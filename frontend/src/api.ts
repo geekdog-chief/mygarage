@@ -261,3 +261,34 @@ export const repairsApi = {
     api<RepairRecord>(`/api/vehicles/${vehicleId}/repairs`,
       { method: 'POST', body: JSON.stringify(body) }),
 }
+
+export interface ComponentSource {
+  kind: 'repair' | 'maintenance'
+  date: string
+  item: string
+}
+
+export interface ComponentRecord {
+  id: string
+  vehicle_id: string
+  name: string
+  brand: string | null
+  model: string | null
+  part_position: string | null
+  unit_price_cents: number | null
+  purchase_channel: string | null
+  warranty: string | null
+  notes: string | null
+  repair_id: string | null
+  maintenance_id: string | null
+  created_at: string
+  sources: ComponentSource[]
+}
+
+export const componentsApi = {
+  list: (vehicleId: string) =>
+    api<ComponentRecord[]>(`/api/vehicles/${vehicleId}/components`),
+  create: (vehicleId: string, body: Record<string, unknown>) =>
+    api<ComponentRecord>(`/api/vehicles/${vehicleId}/components`,
+      { method: 'POST', body: JSON.stringify(body) }),
+}

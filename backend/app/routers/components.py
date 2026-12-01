@@ -1,0 +1,118 @@
+"""零部件目录 API（spec 六章前段）。禁止游离：必须经本车维修或保养记录引用。"""
+from __future__ import annotations
+
+import sqlite3
+import uuid
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from ..auth import require_write
+from ..db import db_session
+from ..schemas import ComponentRecordIn
+
+router = APIRouter(prefix="/vehicles", tags=["components"])
+
+COLUMNS = ("id, vehicle_id, name, brand, model, part_position, "
+           "unit_price_cents, purchase_channel, warranty, notes, "
+           "repair_id, maintenance_id, created_at")
+
+SOURCE_SQL = """
+SELECT {c},
+       r.repair_date  AS src_repair_date,  r.item  AS src_repair_item,
+       m.record_date  AS src_maint_date,   m.item  AS src_maint_item
+FROM component_records c
+LEFT JOIN repair_records r      ON r.id = c.repair_id
+LEFT JOIN maintenance_records m ON m.id = c.maintenance_id
+""".format(c=", ".join("c." + f for f in COLUMNS.split(", ")))
+
+
+def get_db(request: Request):
+    with db_session(request.app.state.paths) as conn:
+        yield conn
+
+
+def _get_vehicle_or_404(conn, vehicle_id: str) -> None:
+    row = conn.execute("SELECT id FROM vehicles WHERE id = ?", (vehicle_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "vehicle_not_found"})
+
+
+def _row_to_dict(row: sqlite3.Row) -> dict:
+    d = dict(row)
+    src = []
+    if d["repair_id"]:
+        src.append({"kind": "repair",
+                    "date": str(d.pop("src_repair_date")),
+                    "item": d.pop("src_repair_item")})
+    else:
+        d.pop("src_repair_date"); d.pop("src_repair_item")
+    if d["maintenance_id"]:
+        src.append({"kind": "maintenance",
+                    "date": str(d.pop("src_maint_date")),
+                    "item": d.pop("src_maint_item")})
+    else:
+        d.pop("src_maint_date"); d.pop("src_maint_item")
+    d["sources"] = src
+    return d
+
+
+def _check_source(conn, vehicle_id: str, body: ComponentRecordIn) -> None:
+    if body.repair_id is None and body.maintenance_id is None:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "validation_error",
+                    "fields": {"source": "repair_id_or_maintenance_id_required"}},
+        )
+    if body.repair_id is not None:
+        row = conn.execute(
+            "SELECT id FROM repair_records WHERE id = ? AND vehicle_id = ?",
+            (body.repair_id, vehicle_id),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "validation_error",
+                        "fields": {"repair_id": "not_found_or_other_vehicle"}},
+            )
+    if body.maintenance_id is not None:
+        row = conn.execute(
+            "SELECT id FROM maintenance_records WHERE id = ? AND vehicle_id = ?",
+            (body.maintenance_id, vehicle_id),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "validation_error",
+                        "fields": {"maintenance_id": "not_found_or_other_vehicle"}},
+            )
+
+
+@router.get("/{vehicle_id}/components")
+def list_components(vehicle_id: str, conn: sqlite3.Connection = Depends(get_db)):
+    _get_vehicle_or_404(conn, vehicle_id)
+    rows = conn.execute(
+        SOURCE_SQL + "WHERE c.vehicle_id = ? ORDER BY c.created_at DESC",
+        (vehicle_id,),
+    ).fetchall()
+    return [_row_to_dict(r) for r in rows]
+
+
+@router.post("/{vehicle_id}/components", status_code=201)
+def create_component(vehicle_id: str, body: ComponentRecordIn, request: Request,
+                     _w=Depends(require_write),
+                     conn: sqlite3.Connection = Depends(get_db)):
+    _get_vehicle_or_404(conn, vehicle_id)
+    _check_source(conn, vehicle_id, body)
+    cid = str(uuid.uuid4())
+    conn.execute(
+        f"INSERT INTO component_records ({COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (cid, vehicle_id, body.name, body.brand, body.model, body.part_position,
+         body.unit_price_cents, body.purchase_channel, body.warranty, body.notes,
+         body.repair_id, body.maintenance_id,
+         datetime.now().isoformat(timespec="seconds")),
+    )
+    row = conn.execute(
+        SOURCE_SQL + "WHERE c.id = ?", (cid,),
+    ).fetchone()
+    return _row_to_dict(row)

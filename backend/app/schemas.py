@@ -173,3 +173,28 @@ class RepairRecordIn(BaseModel):
         if not v:
             raise ValueError("blank_item")
         return v
+
+
+class ComponentRecordIn(BaseModel):
+    """零部件录入。必须经维修或保养记录引用（spec：禁止游离零部件记录）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=200)
+    brand: Optional[str] = Field(default=None, max_length=100)
+    model: Optional[str] = Field(default=None, max_length=100)
+    part_position: Optional[str] = Field(default=None, max_length=100)
+    unit_price_cents: Optional[int] = Field(default=None, ge=0)
+    purchase_channel: Optional[str] = Field(default=None, max_length=200)
+    warranty: Optional[str] = Field(default=None, max_length=200)
+    notes: Optional[str] = Field(default=None, max_length=500)
+    repair_id: Optional[str] = None
+    maintenance_id: Optional[str] = None
+
+    @field_validator("name")
+    @classmethod
+    def _name_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("blank_name")
+        return v

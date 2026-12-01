@@ -178,7 +178,12 @@ def delete_vehicle(
         )
     # 统一约束（审计整改）：新业务模块（故障/维修/零部件/能源/保险/年检/事故）落地时，
     # 必须加入 BUSINESS_TABLES 及附件引用检查，否则彻底删除会因外键失败。
-    BUSINESS_TABLES = ["vehicle_odometer_logs", "maintenance_records", "fault_records", "repair_records"]
+    # 顺序按外键依赖：被引用的表在后（component_records 引用 repairs/maintenance）
+    BUSINESS_TABLES = ["component_records", "vehicle_odometer_logs",
+                       "maintenance_records", "fault_records", "repair_records"]
+    # 仅含 attachment_id 列的表才参与附件收集；新模块无附件列时只加 BUSINESS_TABLES
+    ATTACH_COL_TABLES = ["vehicle_odometer_logs", "maintenance_records",
+                         "fault_records", "repair_records"]
     ATTACHMENT_REFS = [
         ("vehicles", "photo_attachment_id"),
         ("vehicle_odometer_logs", "attachment_id"),
@@ -192,7 +197,7 @@ def delete_vehicle(
     attached = set()
     if vehicle["photo_attachment_id"]:
         attached.add(vehicle["photo_attachment_id"])
-    for t in BUSINESS_TABLES:
+    for t in ATTACH_COL_TABLES:
         rows = conn.execute(
             f"SELECT attachment_id FROM {t} WHERE vehicle_id = ? "
             "AND attachment_id IS NOT NULL", (vehicle_id,),
