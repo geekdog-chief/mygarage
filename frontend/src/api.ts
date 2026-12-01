@@ -230,4 +230,8 @@ export const faultsApi = {
   setStatus: (vehicleId: string, faultId: string, status: string) =>
     api<FaultRecord>(`/api/vehicles/${vehicleId}/faults/${faultId}`,
       { method: 'PATCH', body: JSON.stringify({ status }) }),
+  setExpected: (vehicleId: string, faultId: string, status: string,
+                expectedDate: string | null) =>
+    api<FaultRecord>(`/api/vehicles/${vehicleId}/faults/${faultId}`,
+      { method: 'PATCH', body: JSON.stringify({ status, expected_date: expectedDate }) }),
 }

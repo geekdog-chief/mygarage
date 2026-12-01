@@ -92,9 +92,7 @@ def create_fault(vehicle_id: str, body: FaultRecordIn, request: Request,
                  _w=Depends(require_write),
                  conn: sqlite3.Connection = Depends(get_db)):
     _get_vehicle_or_404(conn, vehicle_id)
-    _check_date_not_future(body.found_date)
-    if body.expected_date is not None:
-        _check_date_not_future(body.expected_date)
+    _check_date_not_future(body.found_date)  # 发现日期禁止未来；预计处理日期允许未来
     _check_attachment(conn, body.attachment_id)
     fid = str(uuid.uuid4())
     conn.execute(
@@ -115,11 +113,16 @@ def update_status(vehicle_id: str, fault_id: str, body: FaultStatusPatch,
                   conn: sqlite3.Connection = Depends(get_db)):
     _get_vehicle_or_404(conn, vehicle_id)
     _get_fault_or_404(conn, fault_id, vehicle_id)
-    if body.expected_date is not None:
-        _check_date_not_future(body.expected_date)
-    conn.execute(
-        "UPDATE fault_records SET status = ?, expected_date = ? WHERE id = ?",
-        (body.status,
-         str(body.expected_date) if body.expected_date else None, fault_id),
-    )
+    if "expected_date" in body.model_fields_set:
+        # 显式提交：date=更新（允许未来），None=清空；未提交字段则不触碰
+        new_date = body.expected_date
+        conn.execute(
+            "UPDATE fault_records SET status = ?, expected_date = ? WHERE id = ?",
+            (body.status, str(new_date) if new_date else None, fault_id),
+        )
+    else:
+        conn.execute(
+            "UPDATE fault_records SET status = ? WHERE id = ?",
+            (body.status, fault_id),
+        )
     return _row_to_dict(_get_fault_or_404(conn, fault_id))

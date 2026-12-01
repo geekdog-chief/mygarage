@@ -66,10 +66,12 @@ class FaultTests(unittest.TestCase):
                              json={"found_date": future, "symptom": "X"})
         self.assertEqual(r.status_code, 422)
 
-    def test_future_expected_date_rejected(self):
-        future = (date.today() + timedelta(days=1)).isoformat()
+    def test_future_expected_date_allowed(self):
+        """预计处理日期是计划日期，允许未来（审计整改 P1-1）。"""
+        future = (date.today() + timedelta(days=30)).isoformat()
         r = self._add(expected_date=future)
-        self.assertEqual(r.status_code, 422)
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertEqual(r.json()["expected_date"], future)
 
     def test_invalid_enum_rejected(self):
         d = date.today().isoformat()
@@ -119,12 +121,38 @@ class FaultTests(unittest.TestCase):
         got = self.client.get(f"/api/vehicles/{self.vid}/faults").json()[0]
         self.assertEqual(got["symptom"], "异响")
 
-    def test_patch_future_expected_rejected(self):
+    def test_patch_future_expected_allowed(self):
         fid = self._add().json()["id"]
-        future = (date.today() + timedelta(days=1)).isoformat()
+        future = (date.today() + timedelta(days=30)).isoformat()
         r = self.client.patch(f"/api/vehicles/{self.vid}/faults/{fid}",
                               json={"status": "scheduled", "expected_date": future})
-        self.assertEqual(r.status_code, 422)
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["expected_date"], future)
+
+    # --- 审计整改 P1-2：PATCH 三分支（未提交保留 / 新值更新 / 显式 null 清空） ---
+    def test_patch_status_only_keeps_expected_date(self):
+        d = (date.today() + timedelta(days=7)).isoformat()
+        fid = self._add(expected_date=d).json()["id"]
+        r = self.client.patch(f"/api/vehicles/{self.vid}/faults/{fid}",
+                              json={"status": "repairing"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["expected_date"], d)
+
+    def test_patch_with_new_expected_date_updates(self):
+        old_d = date.today().isoformat()
+        fid = self._add(expected_date=old_d).json()["id"]
+        new_d = (date.today() + timedelta(days=14)).isoformat()
+        r = self.client.patch(f"/api/vehicles/{self.vid}/faults/{fid}",
+                              json={"status": "scheduled", "expected_date": new_d})
+        self.assertEqual(r.json()["expected_date"], new_d)
+
+    def test_patch_explicit_null_clears_expected_date(self):
+        d = (date.today() + timedelta(days=7)).isoformat()
+        fid = self._add(expected_date=d).json()["id"]
+        r = self.client.patch(f"/api/vehicles/{self.vid}/faults/{fid}",
+                              json={"status": "resolved", "expected_date": None})
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNone(r.json()["expected_date"])
 
     def test_patch_not_found(self):
         r = self.client.patch(f"/api/vehicles/{self.vid}/faults/nope",

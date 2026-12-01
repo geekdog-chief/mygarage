@@ -77,6 +77,15 @@ export default function Faults() {
     }
   }
 
+  const setExpectedFor = async (fid: string, value: string) => {
+    try {
+      await faultsApi.setExpected(vid, fid, faults.find((f) => f.id === fid)?.status ?? 'pending', value === '' ? null : value)
+      load()
+    } catch {
+      notify('err', t('error.network'))
+    }
+  }
+
   const setStatus = async (fid: string, status: string) => {
     try {
       await faultsApi.setStatus(vid, fid, status)
@@ -120,7 +129,7 @@ export default function Faults() {
             </select>
           </label>
           <label>{t('faults.expected')}
-            <input type="date" value={expected} max={today} onChange={(e) => setExpected(e.target.value)} />
+            <input type="date" value={expected} onChange={(e) => setExpected(e.target.value)} />
           </label>
           <label className="checkbox">
             <input type="checkbox" checked={affects} onChange={(e) => setAffects(e.target.checked)} />
@@ -179,7 +188,14 @@ export default function Faults() {
                         </select>
                       ) : t(`faults.st.${f.status}`)}
                     </td>
-                    <td>{f.expected_date ?? ''}</td>
+                    <td>
+                      {canEdit ? (
+                        <span className="inline-edit">
+                          <input type="date" value={f.expected_date ?? ''}
+                            onChange={(e) => setExpectedFor(f.id, e.target.value)} />
+                        </span>
+                      ) : (f.expected_date ?? '')}
+                    </td>
                     <td>{f.notes ?? ''}</td>
                   </tr>
                 ))}
