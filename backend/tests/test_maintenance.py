@@ -84,15 +84,15 @@ class MaintenanceTests(unittest.TestCase):
     def test_append_only_no_modify_delete(self):
         r = self._add()
         rid = r.json()["id"]
-        self.assertEqual(
-            self.client.put(f"/api/vehicles/{self.vid}/maintenance/{rid}",
-                            json={"item": "Y"}).status_code, 405)
-        self.assertEqual(
-            self.client.delete(f"/api/vehicles/{self.vid}/maintenance/{rid}"
-                               ).status_code, 405)
-        self.assertEqual(
-            self.client.delete(f"/api/vehicles/{self.vid}/maintenance"
-                               ).status_code, 405)
+        # 无修改/删除端点：dist 存在时因 catch-all GET 路由返回 405，
+        # 不存在时返回 404；两者均证明端点不存在（环境无关断言）。
+        for method, path in (
+            ("put", f"/api/vehicles/{self.vid}/maintenance/{rid}"),
+            ("delete", f"/api/vehicles/{self.vid}/maintenance/{rid}"),
+            ("delete", f"/api/vehicles/{self.vid}/maintenance"),
+        ):
+            r = getattr(self.client, method)(path) if method == "delete"                 else self.client.put(path, json={"item": "Y"})
+            self.assertIn(r.status_code, (404, 405), f"{method} {path}")
 
     def test_extra_field_rejected(self):
         r = self._add(bogus=1)

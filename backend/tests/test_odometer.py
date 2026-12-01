@@ -80,11 +80,17 @@ class OdometerTests(unittest.TestCase):
     def test_append_only_no_mutate_endpoints(self):
         log = self._add(100).json()
         log_id = log["id"]
-        r = self.client.patch(f"/api/vehicles/{self.vid}/odometer/{log_id}",
-                              json={"odometer": 999})
-        self.assertEqual(r.status_code, 405)  # 追加式，无修改端点
-        r = self.client.delete(f"/api/vehicles/{self.vid}/odometer/{log_id}")
-        self.assertEqual(r.status_code, 405)
+        # 无修改/删除端点：dist 存在时因 catch-all GET 路由返回 405，
+        # 不存在时返回 404；两者均证明端点不存在（环境无关断言）。
+        for method, path in (
+            ("patch", f"/api/vehicles/{self.vid}/odometer/{log_id}"),
+            ("delete", f"/api/vehicles/{self.vid}/odometer/{log_id}"),
+        ):
+            if method == "patch":
+                r = self.client.patch(path, json={"odometer": 999})
+            else:
+                r = self.client.delete(path)
+            self.assertIn(r.status_code, (404, 405), f"{method} {path}")
         # 原记录完好
         logs = self.client.get(f"/api/vehicles/{self.vid}/odometer").json()
         self.assertIn(100, [l["odometer"] for l in logs])
