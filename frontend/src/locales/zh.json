@@ -173,5 +173,20 @@
   "faults.st.scheduled": "已预约",
   "faults.st.repairing": "维修中",
   "faults.st.resolved": "已解决",
-  "faults.st.wontfix": "暂不处理"
+  "faults.st.wontfix": "暂不处理",
+  "nav.repairs": "维修",
+  "repairs.title": "维修记录",
+  "repairs.date": "维修日期",
+  "repairs.item": "维修项目",
+  "repairs.odometer": "维修时里程 (km)",
+  "repairs.amount": "费用 (元)",
+  "repairs.result": "维修结果",
+  "repairs.resolved": "已彻底解决",
+  "repairs.unresolved": "未彻底解决",
+  "repairs.recurred": "已复发",
+  "repairs.linkedFaults": "关联故障",
+  "repairs.receipt": "维修单据附件",
+  "repairs.attached": "已选单据",
+  "repairs.add": "添加维修",
+  "repairs.flags": "状态标记"
 }

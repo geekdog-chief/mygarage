@@ -99,6 +99,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/odometer">{t('nav.odometer')}</NavLink>
             <NavLink to="/maintenance">{t('nav.maintenance')}</NavLink>
             <NavLink to="/faults">{t('nav.faults')}</NavLink>
+            <NavLink to="/repairs">{t('nav.repairs')}</NavLink>
             <NavLink to="/attachments">{t('nav.attachments')}</NavLink>
             <NavLink to="/settings">{t('nav.settings')}</NavLink>
           </nav>

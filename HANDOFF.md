@@ -17,12 +17,14 @@
 用户=产品负责人；ChatGPT=架构裁决（需求冲突时以裁决书为准）；Kimi=代码实施。每模块交付：zip + 测试结果 + 用户验收，走七步（实现→单测→功能测试→库检→前端检→回归→Git）。
 
 ## 当前进度（截至 2026-12-01）
-- Phase 1（基础）已冻结验收：车辆档案、附件（UUID 命名、预览白名单 png/jpeg/webp/gif）、购车成本六字段、图片预览、分享图、中英双语、深色主题、写授权、移动端只读（useIsMobile 拦截表单直链）。
-- Phase 2（业务记录）3/10 完成：**里程记录**（11-28）、**保养记录**（12-01，v4，含 ChatGPT 审计整改 v3）、**故障记录**（12-01，v5 迁移建 fault_records 表：状态机六档受限 PATCH、severity/affects_driving 安全提示、faults 附件类别；ChatGPT 审计 P1×2 已整改：expected_date 允许未来、PATCH 用 model_fields_set 三分支未提交保留/更新/显式null清空；后端 69/69 双环境通过）faults 附件类别）。后端 66/66（有/无 dist 双环境回归通过），tsc/build 通过。自审修复：PATCH 跨车归属校验。遗留待办见 KNOWN_ISSUES（P1 文件事务、P2 保养页 UTC 日期）。12-01 ChatGPT 审计（commit 39b53bd）5 项整改已全部落地：附件删除引用守卫（三表 409）、车辆彻底删除事务级联（共享附件保护）、日期 max 解绑、保养附件上传入口（category=maintenance）、item 去空白校验；后端 47/47，tsc/build 通过。审计通过的统一约束：未来业务模块（故障/维修/零部件/能源/保险/年检/事故）落地时必须同步 vehicles.py 的 BUSINESS_TABLES 与两处附件引用清单。测试策略调整（用户裁决 12-01）：不做逐模块人肉验收，全部模块交付后接 Ollama 由 AI 批量造数据统一测试；每模块交付后送 ChatGPT 审计。
-- Phase 2 剩余顺序：故障 → 维修 → 零部件 → 能源 → 保险 → 年检 → 事故 → 出售报废。
+- Phase 1（基础）已冻结验收：车辆档案、附件（UUID 命名、预览白名单 png/jpeg/webp/gif）、购车成本六字段、图片预览、分享图、中英双语、深色主题、写授权、移动端只读。
+- Phase 2（业务记录）4/10 完成：**里程记录**（11-28）、**保养记录**（12-01，v4，ChatGPT 审计 5 项整改闭环，整改版 v3）、**故障记录**（12-01，v5，状态机六档受限 PATCH，审计 P1×2 已整改：expected_date 允许未来、PATCH model_fields_set 三分支）、**维修记录**（12-01，v6，repair_records + repair_fault_links 多对多，跨车关联 422）。
+- 统一约束：新业务模块落地时必须同步 vehicles.py 的 BUSINESS_TABLES / ATTACHMENT_REFS 与 attachments.py 的 REF_CHECKS（当前含 odometer/maintenance/faults/repairs 四表）；repair_fault_links 无 vehicle_id 列，车辆删除须先于 repair_records 显式清理。
+- Phase 2 剩余顺序：零部件 → 能源 → 保险 → 年检 → 事故 → 出售报废。
 - Phase 3 财务 / Phase 4 提醒（含保养周期规则 spec 十章）/ Phase 5 AI 录入 / Phase 6 备份恢复，均未开始。
-- 基准备注：GitHub 仓库 12-01 已同步至里程模块版（commit e8f4829）；保养模块代码在交付 zip 中，审计通过后由用户 commit 推送。
-
+- 遗留待办（KNOWN_ISSUES）：P1 文件删除与事务窗口（阶段末前清）、P2 保养页 UTC 日期（下次改保养模块时顺手）。
+- 测试纪律：回归必须在无 dist 干净环境跑；带 dist 结果仅作参考。
+- 基准备注：GitHub 仓库 = 故障模块审计整改版（云端回归 69/69）；维修模块代码在交付 zip 中。
 ## 本地 AI 环境（用户实机核验，2026-11-28）
 - Ollama 0.40.18 @ http://127.0.0.1:11434；模型 gemma4:latest（6.6G，默认）、gemma4:12b（8G）。
 - 视觉能力实测通过（地图识别）。已知：经第三方聊天界面会问出日语 → 接入时提示词必须固定简体中文 + 结构化 JSON。

@@ -235,3 +235,29 @@ export const faultsApi = {
     api<FaultRecord>(`/api/vehicles/${vehicleId}/faults/${faultId}`,
       { method: 'PATCH', body: JSON.stringify({ status, expected_date: expectedDate }) }),
 }
+
+export interface RepairRecord {
+  id: string
+  vehicle_id: string
+  repair_date: string
+  odometer: number | null
+  item: string
+  amount_cents: number | null
+  result: string | null
+  resolved: 0 | 1
+  recurred: 0 | 1
+  component_id: string | null
+  transaction_id: string | null
+  attachment_id: string | null
+  notes: string | null
+  created_at: string
+  fault_ids: string[]
+}
+
+export const repairsApi = {
+  list: (vehicleId: string) =>
+    api<RepairRecord[]>(`/api/vehicles/${vehicleId}/repairs`),
+  create: (vehicleId: string, body: Record<string, unknown>) =>
+    api<RepairRecord>(`/api/vehicles/${vehicleId}/repairs`,
+      { method: 'POST', body: JSON.stringify(body) }),
+}

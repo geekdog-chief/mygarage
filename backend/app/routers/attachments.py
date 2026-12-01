@@ -146,6 +146,7 @@ def delete_attachment(attachment_id: str, request: Request,
         ("vehicle_odometer_logs", "attachment_id"),
         ("maintenance_records", "attachment_id"),
         ("fault_records", "attachment_id"),
+        ("repair_records", "attachment_id"),
     ]
     refs = {}
     for table, col in REF_CHECKS:

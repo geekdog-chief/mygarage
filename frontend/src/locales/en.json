@@ -173,5 +173,20 @@
   "faults.st.scheduled": "Scheduled",
   "faults.st.repairing": "In Repair",
   "faults.st.resolved": "Resolved",
-  "faults.st.wontfix": "Won't Fix"
+  "faults.st.wontfix": "Won't Fix",
+  "nav.repairs": "Repairs",
+  "repairs.title": "Repair Records",
+  "repairs.date": "Repair Date",
+  "repairs.item": "Repair Item",
+  "repairs.odometer": "Odometer at Repair (km)",
+  "repairs.amount": "Cost (CNY)",
+  "repairs.result": "Repair Result",
+  "repairs.resolved": "Fully Resolved",
+  "repairs.unresolved": "Not Fully Resolved",
+  "repairs.recurred": "Recurred",
+  "repairs.linkedFaults": "Linked Faults",
+  "repairs.receipt": "Repair Receipt",
+  "repairs.attached": "Receipt attached",
+  "repairs.add": "Add Repair",
+  "repairs.flags": "Flags"
 }

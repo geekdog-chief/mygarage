@@ -140,3 +140,33 @@ CREATE TABLE IF NOT EXISTS fault_records (
 CREATE INDEX IF NOT EXISTS idx_faults_vehicle_date
   ON fault_records(vehicle_id, found_date);
 """))
+
+
+MIGRATIONS.append((6, """
+CREATE TABLE IF NOT EXISTS repair_records (
+  id TEXT PRIMARY KEY,
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  repair_date TEXT NOT NULL,
+  odometer INTEGER CHECK (odometer IS NULL OR odometer >= 0),
+  item TEXT NOT NULL,
+  amount_cents INTEGER CHECK (amount_cents IS NULL OR amount_cents >= 0),
+  result TEXT,
+  resolved INTEGER NOT NULL DEFAULT 1 CHECK (resolved IN (0,1)),
+  recurred INTEGER NOT NULL DEFAULT 0 CHECK (recurred IN (0,1)),
+  component_id TEXT,
+  transaction_id TEXT,
+  attachment_id TEXT REFERENCES attachments(id),
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_repairs_vehicle_date
+  ON repair_records(vehicle_id, repair_date);
+
+CREATE TABLE IF NOT EXISTS repair_fault_links (
+  repair_id TEXT NOT NULL REFERENCES repair_records(id),
+  fault_id TEXT NOT NULL REFERENCES fault_records(id),
+  PRIMARY KEY (repair_id, fault_id)
+);
+CREATE INDEX IF NOT EXISTS idx_repair_fault_links_fault
+  ON repair_fault_links(fault_id);
+"""))

@@ -148,3 +148,28 @@ class FaultStatusPatch(BaseModel):
     status: Literal["pending", "suspended", "scheduled", "repairing",
                     "resolved", "wontfix"]
     expected_date: Optional[date] = None
+
+
+class RepairRecordIn(BaseModel):
+    """维修记录录入。费用整数分；多故障关联 fault_ids 必须属于本车。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    repair_date: date
+    odometer: Optional[int] = Field(default=None, ge=0)
+    item: str = Field(min_length=1, max_length=200)
+    amount_cents: Optional[int] = Field(default=None, ge=0)
+    result: Optional[str] = Field(default=None, max_length=500)
+    resolved: bool = True
+    recurred: bool = False
+    fault_ids: list[str] = Field(default_factory=list)
+    attachment_id: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("item")
+    @classmethod
+    def _item_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("blank_item")
+        return v
