@@ -10,7 +10,7 @@ PowerType = Literal["gasoline", "diesel", "ev", "phev", "hybrid", "other"]
 VehicleStatus = Literal["active", "sold", "scrapped", "removed"]
 UiLanguage = Literal["zh", "en"]
 AttachmentCategory = Literal[
-    "vehicles", "invoices", "maintenance", "repairs",
+    "vehicles", "invoices", "maintenance", "faults", "repairs",
     "insurance", "inspection", "miscellaneous",
 ]
 
@@ -112,3 +112,39 @@ class MaintenanceRecordIn(BaseModel):
     amount_cents: Optional[int] = Field(default=None, ge=0)
     attachment_id: Optional[str] = None
     notes: Optional[str] = Field(default=None, max_length=500)
+
+
+class FaultRecordIn(BaseModel):
+    """故障记录录入。发现日期不得晚于今天；严重程度与状态用枚举。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    found_date: date
+    odometer: Optional[int] = Field(default=None, ge=0)
+    symptom: str = Field(min_length=1, max_length=500)
+    initial_diagnosis: Optional[str] = Field(default=None, max_length=500)
+    severity: Literal["low", "medium", "high", "critical"] = "medium"
+    affects_driving: bool = False
+    status: Literal["pending", "suspended", "scheduled", "repairing",
+                    "resolved", "wontfix"] = "pending"
+    expected_date: Optional[date] = None
+    attachment_id: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("symptom")
+    @classmethod
+    def _symptom_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("blank_symptom")
+        return v
+
+
+class FaultStatusPatch(BaseModel):
+    """故障状态流转：仅允许状态与预计处理日期，历史字段不可改。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["pending", "suspended", "scheduled", "repairing",
+                    "resolved", "wontfix"]
+    expected_date: Optional[date] = None

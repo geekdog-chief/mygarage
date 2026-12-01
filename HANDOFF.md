@@ -18,7 +18,7 @@
 
 ## 当前进度（截至 2026-12-01）
 - Phase 1（基础）已冻结验收：车辆档案、附件（UUID 命名、预览白名单 png/jpeg/webp/gif）、购车成本六字段、图片预览、分享图、中英双语、深色主题、写授权、移动端只读（useIsMobile 拦截表单直链）。
-- Phase 2（业务记录）2/10 完成：**里程记录**（11-28 交付）、**保养记录**（12-01 交付，v4 迁移建 maintenance_records 表）。12-01 ChatGPT 审计（commit 39b53bd）5 项整改已全部落地：附件删除引用守卫（三表 409）、车辆彻底删除事务级联（共享附件保护）、日期 max 解绑、保养附件上传入口（category=maintenance）、item 去空白校验；后端 47/47，tsc/build 通过。审计通过的统一约束：未来业务模块（故障/维修/零部件/能源/保险/年检/事故）落地时必须同步 vehicles.py 的 BUSINESS_TABLES 与两处附件引用清单。测试策略调整（用户裁决 12-01）：不做逐模块人肉验收，全部模块交付后接 Ollama 由 AI 批量造数据统一测试；每模块交付后送 ChatGPT 审计。
+- Phase 2（业务记录）3/10 完成：**里程记录**（11-28）、**保养记录**（12-01，v4，含 ChatGPT 审计整改 v3）、**故障记录**（12-01，v5 迁移建 fault_records 表：状态机六档受限 PATCH、severity/affects_driving 安全提示、faults 附件类别）。后端 66/66（有/无 dist 双环境回归通过），tsc/build 通过。自审修复：PATCH 跨车归属校验。遗留待办见 KNOWN_ISSUES（P1 文件事务、P2 保养页 UTC 日期）。12-01 ChatGPT 审计（commit 39b53bd）5 项整改已全部落地：附件删除引用守卫（三表 409）、车辆彻底删除事务级联（共享附件保护）、日期 max 解绑、保养附件上传入口（category=maintenance）、item 去空白校验；后端 47/47，tsc/build 通过。审计通过的统一约束：未来业务模块（故障/维修/零部件/能源/保险/年检/事故）落地时必须同步 vehicles.py 的 BUSINESS_TABLES 与两处附件引用清单。测试策略调整（用户裁决 12-01）：不做逐模块人肉验收，全部模块交付后接 Ollama 由 AI 批量造数据统一测试；每模块交付后送 ChatGPT 审计。
 - Phase 2 剩余顺序：故障 → 维修 → 零部件 → 能源 → 保险 → 年检 → 事故 → 出售报废。
 - Phase 3 财务 / Phase 4 提醒（含保养周期规则 spec 十章）/ Phase 5 AI 录入 / Phase 6 备份恢复，均未开始。
 - 基准备注：GitHub 仓库 12-01 已同步至里程模块版（commit e8f4829）；保养模块代码在交付 zip 中，审计通过后由用户 commit 推送。

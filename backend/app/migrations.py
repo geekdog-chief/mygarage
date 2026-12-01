@@ -117,3 +117,26 @@ CREATE TABLE IF NOT EXISTS maintenance_records (
 CREATE INDEX IF NOT EXISTS idx_maintenance_vehicle_date
   ON maintenance_records(vehicle_id, record_date);
 """))
+
+
+MIGRATIONS.append((5, """
+CREATE TABLE IF NOT EXISTS fault_records (
+  id TEXT PRIMARY KEY,
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  found_date TEXT NOT NULL,
+  odometer INTEGER CHECK (odometer IS NULL OR odometer >= 0),
+  symptom TEXT NOT NULL,
+  initial_diagnosis TEXT,
+  severity TEXT NOT NULL DEFAULT 'medium'
+    CHECK (severity IN ('low','medium','high','critical')),
+  affects_driving INTEGER NOT NULL DEFAULT 0 CHECK (affects_driving IN (0,1)),
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','suspended','scheduled','repairing','resolved','wontfix')),
+  expected_date TEXT,
+  attachment_id TEXT REFERENCES attachments(id),
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_faults_vehicle_date
+  ON fault_records(vehicle_id, found_date);
+"""))

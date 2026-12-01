@@ -201,3 +201,33 @@ export const maintenanceApi = {
     api<MaintenanceRecord>(`/api/vehicles/${vehicleId}/maintenance`,
       { method: 'POST', body: JSON.stringify(body) }),
 }
+
+export type FaultSeverity = 'low' | 'medium' | 'high' | 'critical'
+export type FaultStatus = 'pending' | 'suspended' | 'scheduled' | 'repairing' | 'resolved' | 'wontfix'
+
+export interface FaultRecord {
+  id: string
+  vehicle_id: string
+  found_date: string
+  odometer: number | null
+  symptom: string
+  initial_diagnosis: string | null
+  severity: FaultSeverity
+  affects_driving: 0 | 1
+  status: FaultStatus
+  expected_date: string | null
+  attachment_id: string | null
+  notes: string | null
+  created_at: string
+}
+
+export const faultsApi = {
+  list: (vehicleId: string) =>
+    api<FaultRecord[]>(`/api/vehicles/${vehicleId}/faults`),
+  create: (vehicleId: string, body: Record<string, unknown>) =>
+    api<FaultRecord>(`/api/vehicles/${vehicleId}/faults`,
+      { method: 'POST', body: JSON.stringify(body) }),
+  setStatus: (vehicleId: string, faultId: string, status: string) =>
+    api<FaultRecord>(`/api/vehicles/${vehicleId}/faults/${faultId}`,
+      { method: 'PATCH', body: JSON.stringify({ status }) }),
+}
