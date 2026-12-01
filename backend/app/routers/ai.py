@@ -9,11 +9,14 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import ValidationError
 
 from .. import ai
 from ..auth import require_write
 from ..db import db_session
-from ..schemas import AiBatchIn, AiRecognizeIn, AiResolveIn
+from .. import ai_write
+from ..schemas import (AiBatchIn, AiCommitIn,
+                         AiRecognizeIn, AiResolveIn)
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -25,13 +28,18 @@ def get_db(request: Request):
 
 def _attachment_file(request: Request, conn, attachment_id: str) -> Path:
     row = conn.execute(
-        "SELECT id, category, stored_name FROM attachments WHERE id = ?",
+        "SELECT id, category, stored_name, mime_type FROM attachments WHERE id = ?",
         (attachment_id,),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=422, detail={
             "code": "validation_error",
             "fields": {"attachment_id": "not_found"}})
+    # P2-6：本地模型仅支持图片；PDF 诚实拒绝并指引逐页导出为图片，不伪装支持
+    if row["mime_type"] and not str(row["mime_type"]).startswith("image/"):
+        raise HTTPException(status_code=422, detail={
+            "code": "validation_error",
+            "fields": {"attachment_id": "unsupported_file_type_pdf_pages_as_images"}})
     return (request.app.state.paths["attachments"]
             / row["category"] / row["stored_name"])
 
@@ -75,13 +83,14 @@ def _one(request: Request, conn, attachment_id: str, doc_type: str) -> dict:
     duplicate = _check_duplicate(conn, attachment_id)
     cfg = ai.get_settings(conn)
     try:
-        candidates = ai.recognize(path, doc_type, cfg)
+        result = ai.recognize(path, doc_type, cfg)
     except ai.AiError as e:
         iid = _insert_import(conn, doc_type, attachment_id, "failed", None, None, str(e))
         return {"import_id": iid, "status": "failed",
                 "error": str(e), "duplicate": duplicate}
+    raw, candidates = result["raw"], result["candidates"]
     iid = _insert_import(conn, doc_type, attachment_id, "pending",
-                         None, candidates, None)
+                         raw, candidates, None)
     return {"import_id": iid, "status": "pending",
             "candidates": candidates, "duplicate": duplicate}
 
@@ -152,6 +161,63 @@ def resolve_import(import_id: str, body: AiResolveIn,
     return dict(conn.execute(
         "SELECT id, doc_type, attachment_id, status, error, created_at, resolved_at "
         "FROM ai_imports WHERE id = ?", (import_id,)).fetchone())
+
+
+
+
+@router.post("/imports/{import_id}/commit")
+def commit_import(import_id: str, body: AiCommitIn, request: Request,
+                  _w=Depends(require_write),
+                  conn: sqlite3.Connection = Depends(get_db)):
+    """幂等确认：同一 import_id 至多创建一条业务记录。
+
+    事务顺序：状态闸门（条件 UPDATE，pending -> confirmed）→ 业务写入 →
+    回写 business_ref。任一步失败整体回滚，import 回到 pending 可安全重试；
+    双击/超时重试/并发都撞 409，不会重复记账。
+    """
+    row = conn.execute(
+        "SELECT i.id, i.doc_type, i.attachment_id, i.status, a.sha256 "
+        "FROM ai_imports i JOIN attachments a ON a.id = i.attachment_id "
+        "WHERE i.id = ?", (import_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "import_not_found"})
+    if row["status"] != "pending":
+        raise HTTPException(status_code=409, detail={
+            "code": "already_resolved",
+            "status": row["status"]})
+    # P2-4：同内容已成功导入过则拒绝，force=True 为人工覆盖通道
+    if not body.force and row["sha256"]:
+        dup = conn.execute(
+            "SELECT i2.id FROM ai_imports i2 JOIN attachments a2 "
+            "ON a2.id = i2.attachment_id "
+            "WHERE i2.status = 'confirmed' AND a2.sha256 = ? AND i2.id != ? "
+            "LIMIT 1", (row["sha256"], import_id)).fetchone()
+        if dup is not None:
+            raise HTTPException(status_code=409, detail={
+                "code": "duplicate_content",
+                "message": "identical document already imported; "
+                           "retry with force=true to override"})
+    now = datetime.now().isoformat(timespec="seconds")
+    gate = conn.execute(
+        "UPDATE ai_imports SET status = 'confirmed', resolved_at = ? "
+        "WHERE id = ? AND status = 'pending'", (now, import_id))
+    if gate.rowcount != 1:  # 并发下另一个请求已抢占闸门
+        raise HTTPException(status_code=409, detail={"code": "already_resolved"})
+    # 业务写入；字段校验失败转 422（pydantic ValidationError 不会自动转），
+    # db_session 收到异常整体回滚：状态闸门回 pending，业务零写入，可安全重试
+    try:
+        table, biz_id, extra = ai_write.write_business_record(
+            conn, body.vehicle_id, row["doc_type"], body.fields)
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail={
+            "code": "validation_error",
+            "fields": {str(err.get("loc", ["?"])[-1]): "invalid"
+                       for err in e.errors()}}) from e
+    conn.execute(
+        "UPDATE ai_imports SET business_table = ?, business_id = ? WHERE id = ?",
+        (table, biz_id, import_id))
+    return {"import_id": import_id, "status": "confirmed",
+            "business_table": table, "business_id": biz_id, "extra": extra}
 
 
 @router.get("/config")

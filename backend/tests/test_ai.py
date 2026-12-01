@@ -107,9 +107,11 @@ class AiTests(unittest.TestCase):
     # ---- 路由（mock 模型边界；沙箱无 Ollama） ----
     def test_recognize_success(self):
         aid = self._upload()
-        with mock.patch.object(ai, "recognize", return_value={
+        with mock.patch.object(ai, "recognize", return_value={"raw": {
                 "record_date": "2026-11-20", "amount": 35050,
-                "quantity": 42.5, "odometer": None}) as m:
+                "quantity": 42.5, "odometer": None}, "candidates": {
+                "record_date": "2026-11-20", "amount": 35050,
+                "quantity": 42.5, "odometer": None}}) as m:
             r = self._recognize(aid)
         self.assertEqual(r.status_code, 200, r.text)
         body = r.json()
@@ -142,7 +144,7 @@ class AiTests(unittest.TestCase):
         ok = {"record_date": "2026-11-20", "amount": 10000}
 
         with mock.patch.object(ai, "recognize", side_effect=[
-                ok, ai.AiError("timeout")]):
+                {"raw": ok, "candidates": ok}, ai.AiError("timeout")]):
             r = self.client.post("/api/ai/recognize/batch", json={
                 "attachment_ids": [a1, a2], "doc_type": "fuel_receipt"})
         self.assertEqual(r.status_code, 200, r.text)
@@ -160,7 +162,7 @@ class AiTests(unittest.TestCase):
     def test_batch_missing_attachment_recorded(self):
         a1 = self._upload()
         ghost = "00000000-0000-0000-0000-000000000000"
-        with mock.patch.object(ai, "recognize", return_value={"amount": 1}):
+        with mock.patch.object(ai, "recognize", return_value={"raw": {"amount": 1}, "candidates": {"amount": 1}}):
             r = self.client.post("/api/ai/recognize/batch", json={
                 "attachment_ids": [a1, ghost], "doc_type": "fuel_receipt"})
         results = r.json()["results"]
@@ -171,18 +173,18 @@ class AiTests(unittest.TestCase):
         """同内容（sha256）已确认导入 -> duplicate=True。"""
         content = fake_png()
         a1 = self._upload("r1.png", content)
-        with mock.patch.object(ai, "recognize", return_value={"amount": 500}):
+        with mock.patch.object(ai, "recognize", return_value={"raw": {"amount": 500}, "candidates": {"amount": 500}}):
             body = self._recognize(a1).json()
         self.client.post(f"/api/ai/imports/{body['import_id']}/resolve",
                          json={"action": "confirmed"})
         a2 = self._upload("r2.png", content)
-        with mock.patch.object(ai, "recognize", return_value={"amount": 500}):
+        with mock.patch.object(ai, "recognize", return_value={"raw": {"amount": 500}, "candidates": {"amount": 500}}):
             body2 = self._recognize(a2).json()
         self.assertTrue(body2["duplicate"])
 
     def test_resolve_confirmed_then_locked(self):
         aid = self._upload()
-        with mock.patch.object(ai, "recognize", return_value={"amount": 500}):
+        with mock.patch.object(ai, "recognize", return_value={"raw": {"amount": 500}, "candidates": {"amount": 500}}):
             iid = self._recognize(aid).json()["import_id"]
         r = self.client.post(f"/api/ai/imports/{iid}/resolve",
                              json={"action": "confirmed"})
@@ -195,7 +197,7 @@ class AiTests(unittest.TestCase):
 
     def test_resolve_cancel(self):
         aid = self._upload()
-        with mock.patch.object(ai, "recognize", return_value={"amount": 500}):
+        with mock.patch.object(ai, "recognize", return_value={"raw": {"amount": 500}, "candidates": {"amount": 500}}):
             iid = self._recognize(aid).json()["import_id"]
         r = self.client.post(f"/api/ai/imports/{iid}/resolve",
                              json={"action": "cancelled"})
@@ -208,7 +210,7 @@ class AiTests(unittest.TestCase):
 
     def test_imports_list(self):
         aid = self._upload()
-        with mock.patch.object(ai, "recognize", return_value={"amount": 500}):
+        with mock.patch.object(ai, "recognize", return_value={"raw": {"amount": 500}, "candidates": {"amount": 500}}):
             self._recognize(aid)
         lst = [x for x in self.client.get("/api/ai/imports").json()
                if x["attachment_id"] == aid]
@@ -226,8 +228,9 @@ class AiTests(unittest.TestCase):
     def test_ai_does_not_write_business_tables(self):
         """铁律：识别全程不碰业务表。"""
         aid = self._upload()
-        with mock.patch.object(ai, "recognize", return_value={
-                "record_date": "2026-11-20", "amount": 35050, "quantity": 42}):
+        with mock.patch.object(ai, "recognize", return_value={"raw": {
+                "record_date": "2026-11-20", "amount": 35050, "quantity": 42}, "candidates": {
+                "record_date": "2026-11-20", "amount": 35050, "quantity": 42}}):
             self._recognize(aid)
         self.assertEqual(
             self.client.get(f"/api/vehicles/{self.vid}/energy").json(), [])

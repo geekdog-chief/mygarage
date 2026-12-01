@@ -154,7 +154,8 @@ def recognize(image_path, doc_type: str, cfg: dict[str, str]) -> dict[str, Any]:
             raise ValueError("not_a_dict")
     except (json.JSONDecodeError, ValueError) as e:
         raise AiError(f"bad_json: {e}; raw={raw[:200]}") from e
-    return normalize_candidates(doc_type, parsed)
+    # raw 保留模型原始输出（可追溯），candidates 为规范化后的可编辑候选
+    return {"raw": parsed, "candidates": normalize_candidates(doc_type, parsed)}
 
 
 def _parse_money(v: Any):

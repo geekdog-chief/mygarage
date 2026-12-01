@@ -399,3 +399,17 @@ class AiResolveIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     action: Literal["confirmed", "cancelled"]
+
+
+class AiCommitIn(BaseModel):
+    """AI 导入确认提交：单事务完成业务写入 + 状态翻转（幂等，审计 P1-2）。
+
+    fields 为用户编辑后的候选值；金额一律整数分（后端规范化后不再换算）。
+    force=True 仅在重复提示时由用户显式二次确认使用。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    vehicle_id: str = Field(min_length=1)
+    fields: dict = Field(default_factory=dict)
+    force: bool = False

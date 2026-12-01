@@ -4,21 +4,69 @@ import { useI18n } from '../i18n'
 import { useAuth } from '../Layout'
 import { notify } from '../notify'
 
-// 与后端 ai.DOC_TYPES 对齐；fill = 候选可一键填入的模块端点
-const DOC_TYPES = [
-  { id: 'fuel_receipt', fill: 'energy' },
-  { id: 'charging_order', fill: 'energy' },
-  { id: 'maintenance_order', fill: 'maintenance' },
-  { id: 'odometer_photo', fill: 'odometer' },
-  { id: 'insurance_policy', fill: 'insurance' },
-  { id: 'inspection_cert', fill: 'inspection' },
-  { id: 'repair_order', fill: null },
-  { id: 'purchase_invoice', fill: null },
-  { id: 'component_package', fill: null },
-  { id: 'maintenance_manual', fill: null },
-] as const
+// ---- 字段编辑器配置（与后端 ai.DOC_TYPES / ai_write 对齐）----
+type FieldKind = 'date' | 'datetime' | 'text' | 'number' | 'amount' | 'select'
+interface FieldDef { key: string; kind: FieldKind; required?: boolean }
 
-type FillKind = 'energy' | 'maintenance' | 'odometer' | 'insurance' | 'inspection'
+const FIELDS: Record<string, FieldDef[]> = {
+  fuel_receipt: [
+    { key: 'record_date', kind: 'date' }, { key: 'energy_time', kind: 'datetime' },
+    { key: 'quantity', kind: 'number' }, { key: 'unit', kind: 'text' },
+    { key: 'amount', kind: 'amount' }, { key: 'station', kind: 'text' },
+  ],
+  charging_order: [
+    { key: 'energy_time', kind: 'datetime' }, { key: 'quantity', kind: 'number' },
+    { key: 'unit', kind: 'text' }, { key: 'amount', kind: 'amount' },
+    { key: 'station', kind: 'text' },
+  ],
+  maintenance_order: [
+    { key: 'record_date', kind: 'date' }, { key: 'item', kind: 'text', required: true },
+    { key: 'odometer', kind: 'number' }, { key: 'amount', kind: 'amount' },
+    { key: 'shop', kind: 'text' },
+  ],
+  odometer_photo: [
+    { key: 'record_date', kind: 'date', required: true },
+    { key: 'odometer', kind: 'number', required: true },
+  ],
+  insurance_policy: [
+    { key: 'company', kind: 'text', required: true },
+    { key: 'coverage', kind: 'text', required: true },
+    { key: 'policy_no', kind: 'text' },
+    { key: 'start_date', kind: 'date', required: true },
+    { key: 'end_date', kind: 'date', required: true },
+    { key: 'amount', kind: 'amount' },
+  ],
+  inspection_cert: [
+    { key: 'inspect_date', kind: 'date', required: true },
+    { key: 'result', kind: 'select', required: true },
+    { key: 'next_date', kind: 'date' },
+  ],
+  repair_order: [
+    { key: 'repair_date', kind: 'date', required: true },
+    { key: 'item', kind: 'text', required: true },
+    { key: 'odometer', kind: 'number' },
+    { key: 'amount', kind: 'amount' }, { key: 'shop', kind: 'text' },
+  ],
+  purchase_invoice: [
+    { key: 'purchase_date', kind: 'date' },
+    { key: 'amount', kind: 'amount' },
+    { key: 'brand', kind: 'text' }, { key: 'model', kind: 'text' },
+  ],
+  component_package: [
+    { key: 'name', kind: 'text', required: true },
+    { key: 'brand', kind: 'text' }, { key: 'model', kind: 'text' },
+    { key: 'amount', kind: 'amount' },
+  ],
+  maintenance_manual: [
+    { key: 'item', kind: 'text', required: true },
+    { key: 'interval_days', kind: 'number' },
+    { key: 'interval_km', kind: 'number' },
+  ],
+}
+
+const FILLABLE = new Set(Object.keys(FIELDS))
+
+interface SourceRec { id: string; kind: 'maintenance' | 'repair'; label: string }
 
 interface Job {
   key: string
@@ -26,18 +74,34 @@ interface Job {
   attachmentId: string | null
   importId: string | null
   status: 'uploading' | 'recognizing' | 'pending' | 'failed' | 'confirmed' | 'cancelled'
-  candidates: Record<string, unknown> | null
+  docType: string
+  edits: Record<string, string>
+  sourceKey: string
+  allowForce: boolean
   error: string | null
   duplicate: boolean
 }
 
-function toCents(v: unknown): number | null {
-  if (v == null || v === '') return null
-  const n = Number(v)
-  return Number.isFinite(n) ? Math.round(n) : null
+const numOrNull = (s: string): number | null => {
+  const t = s.trim()
+  if (!t) return null
+  const n = Number(t)
+  return Number.isFinite(n) ? n : null
 }
 
-/** AI 录入页（spec 十六章）：批量上传→独立识别→候选确认→经业务端点写入。 */
+/** 金额：界面按元显示与编辑，提交时唯一一次换算为整数分（后端只收分） */
+const yuanToCents = (s: string): number | null => {
+  const n = numOrNull(s)
+  return n == null ? null : Math.round(n * 100)
+}
+const centsToYuan = (cents: unknown): string => {
+  if (cents == null || cents === '') return ''
+  const n = Number(cents)
+  return Number.isFinite(n) ? String(n / 100) : ''
+}
+
+/** AI 录入页（spec 十六章 + 审计整改）：
+ * 批量上传→独立识别→候选编辑（P2-3）→后端单事务 commit（P1-2 幂等）→业务表。 */
 export default function AiImport() {
   const { t } = useI18n()
   const { canEdit } = useAuth()
@@ -46,6 +110,7 @@ export default function AiImport() {
   const [vehicleId, setVehicleId] = useState('')
   const [jobs, setJobs] = useState<Job[]>([])
   const [busy, setBusy] = useState(false)
+  const [sources, setSources] = useState<SourceRec[]>([])
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -55,14 +120,40 @@ export default function AiImport() {
     }).catch(() => {})
   }, [])
 
+  // 零部件来源记录选择器数据（维修/保养列表）
+  useEffect(() => {
+    if (!vehicleId) { setSources([]); return }
+    Promise.all([
+      fetch(`/api/vehicles/${vehicleId}/maintenance`).then((r) => r.json()).catch(() => []),
+      fetch(`/api/vehicles/${vehicleId}/repairs`).then((r) => r.json()).catch(() => []),
+    ]).then(([ms, rs]) => {
+      setSources([
+        ...ms.map((m: any) => ({
+          id: m.id, kind: 'maintenance' as const,
+          label: `${t('ai.srcMaintenance')} · ${m.record_date} · ${m.item}`,
+        })),
+        ...rs.map((r: any) => ({
+          id: r.id, kind: 'repair' as const,
+          label: `${t('ai.srcRepair')} · ${r.repair_date} · ${r.item}`,
+        })),
+      ])
+    })
+  }, [vehicleId, t])
+
   const patch = (key: string, p: Partial<Job>) =>
     setJobs((js) => js.map((j) => (j.key === key ? { ...j, ...p } : j)))
 
+  const editField = (key: string, field: string, value: string) =>
+    setJobs((js) => js.map((j) => (j.key === key
+      ? { ...j, edits: { ...j.edits, [field]: value } } : j)))
+
   const uploadAndRecognize = async (file: File) => {
     const key = `${Date.now()}-${file.name}-${Math.random()}`
+    const dt = docType
     setJobs((js) => [...js, {
       key, filename: file.name, attachmentId: null, importId: null,
-      status: 'uploading', candidates: null, error: null, duplicate: false,
+      status: 'uploading', docType: dt, edits: {}, sourceKey: '',
+      allowForce: false, error: null, duplicate: false,
     }])
     try {
       const b64 = await new Promise<string>((resolve, reject) => {
@@ -76,14 +167,20 @@ export default function AiImport() {
       patch(key, { attachmentId: att.id, status: 'recognizing' })
       const res = await fetch('/api/ai/recognize', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ attachment_id: att.id, doc_type: docType }),
+        body: JSON.stringify({ attachment_id: att.id, doc_type: dt }),
       })
       const body = await res.json()
       if (!res.ok) throw new Error(body?.error?.code ?? 'unknown')
+      const candidates = body.candidates ?? {}
+      const edits: Record<string, string> = {}
+      for (const f of FIELDS[dt] ?? []) {
+        const v = candidates[f.key]
+        edits[f.key] = f.kind === 'amount' ? centsToYuan(v)
+          : v == null ? '' : String(v)
+      }
       patch(key, {
         importId: body.import_id, status: body.status,
-        candidates: body.candidates ?? null, error: body.error ?? null,
-        duplicate: !!body.duplicate,
+        edits, error: body.error ?? null, duplicate: !!body.duplicate,
       })
     } catch (e: any) {
       patch(key, { status: 'failed', error: e?.message ?? 'network' })
@@ -93,88 +190,91 @@ export default function AiImport() {
   const onPick = async (files: FileList | null) => {
     if (!files || files.length === 0) return
     setBusy(true)
-    // 逐张独立：失败互不影响
-    for (const f of Array.from(files)) await uploadAndRecognize(f)
+    for (const f of Array.from(files)) await uploadAndRecognize(f)  // 逐张独立
     setBusy(false)
     if (fileRef.current) fileRef.current.value = ''
   }
 
-  const resolve = async (j: Job, action: 'confirmed' | 'cancelled') => {
+  const buildFields = (j: Job): Record<string, unknown> | null => {
+    const defs = FIELDS[j.docType] ?? []
+    for (const f of defs) {
+      if (f.required && !(j.edits[f.key] ?? '').trim()) {
+        notify('err', t(f.key === 'result' ? 'ai.needResult' : 'error.validation'))
+        return null
+      }
+    }
+    const INTEGER_KEYS = new Set(['odometer', 'interval_days', 'interval_km'])
+    const out: Record<string, unknown> = {}
+    for (const f of defs) {
+      const v = (j.edits[f.key] ?? '').trim()
+      if (f.kind === 'amount') {
+        // 统一键名：后端只收整数分 amount_cents
+        out.amount_cents = yuanToCents(j.edits[f.key] ?? '')
+      } else if (f.kind === 'number') {
+        const n = numOrNull(j.edits[f.key] ?? '')
+        out[f.key] = n == null ? null
+          : INTEGER_KEYS.has(f.key) ? Math.round(n) : n
+      } else out[f.key] = v || null
+    }
+    if (j.docType === 'inspection_cert') {
+      // P1-1：必须显式选择，绝不缺省转 pass
+      out.result = (j.edits.result ?? '').trim() || null
+      if (out.result !== 'pass' && out.result !== 'fail') {
+        notify('err', t('ai.needResult'))
+        return null
+      }
+    }
+    if (j.docType === 'component_package') {
+      const src = sources.find((s) => s.id === j.sourceKey)
+      if (!src) { notify('err', t('ai.needSource')); return null }
+      out[src.kind === 'maintenance' ? 'maintenance_id' : 'repair_id'] = src.id
+    }
+    return out
+  }
+
+  const commit = async (j: Job, force: boolean) => {
+    const fields = buildFields(j)
+    if (!fields || !j.importId) return
+    try {
+      const res = await fetch(`/api/ai/imports/${j.importId}/commit`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vehicle_id: vehicleId, fields, force }),
+      })
+      const body = await res.json().catch(() => null)
+      if (res.ok || body?.error?.code === 'already_resolved') {
+        // 幂等：重试/双击撞 409 already_resolved 视为成功（后端保证无重复记录）
+        patch(j.key, { status: 'confirmed' })
+        notify('ok', t('notify.saved'))
+        return
+      }
+      if (body?.error?.code === 'duplicate_content') {
+        patch(j.key, { allowForce: true })
+        notify('err', t('ai.duplicate'))
+        return
+      }
+      notify('err', t(body?.error?.code === 'validation_error'
+        ? 'error.validation' : 'error.unknown'))
+    } catch {
+      notify('err', t('error.network'))
+    }
+  }
+
+  const cancel = async (j: Job) => {
     if (!j.importId) return
     try {
       await fetch(`/api/ai/imports/${j.importId}/resolve`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action: 'cancelled' }),
       }).then(async (r) => { if (!r.ok) throw new Error('resolve') })
-      patch(j.key, { status: action })
+      patch(j.key, { status: 'cancelled' })
       notify('ok', t('notify.saved'))
     } catch {
       notify('err', t('error.unknown'))
     }
   }
 
-  const fill = DOC_TYPES.find((d) => d.id === docType)?.fill ?? null
-
-  const submitFill = async (j: Job) => {
-    if (!j.candidates || !vehicleId) return
-    const c = j.candidates as Record<string, any>
-    let path = ''
-    let body: Record<string, unknown> = {}
-    if (fill === 'energy') {
-      path = `/api/vehicles/${vehicleId}/energy`
-      body = {
-        energy_time: c.energy_time ?? c.record_date ?? null,
-        energy_type: docType === 'charging_order' ? 'charging' : 'fuel',
-        quantity: c.quantity ?? null, unit: c.unit ?? null,
-        amount_cents: toCents(c.amount),
-        notes: c.station ? `${t('ai.fromAi')}: ${c.station}` : t('ai.fromAi'),
-      }
-      if (!body.energy_time) { notify('err', t('ai.needDate')); return }
-    } else if (fill === 'maintenance') {
-      path = `/api/vehicles/${vehicleId}/maintenance`
-      body = {
-        record_date: c.record_date ?? null, odometer: c.odometer ?? null,
-        item: c.item ?? '', amount_cents: toCents(c.amount),
-        notes: c.shop ? `${t('ai.fromAi')}: ${c.shop}` : t('ai.fromAi'),
-      }
-      if (!body.record_date || !body.item) { notify('err', t('ai.needItem')); return }
-    } else if (fill === 'odometer') {
-      path = `/api/vehicles/${vehicleId}/odometer`
-      body = { record_date: c.record_date ?? null, odometer: c.odometer }
-      if (!body.record_date || c.odometer == null) { notify('err', t('ai.needOdometer')); return }
-    } else if (fill === 'insurance') {
-      path = `/api/vehicles/${vehicleId}/insurance`
-      body = {
-        company: c.company ?? '', coverage: c.coverage ?? '',
-        policy_no: c.policy_no ?? null,
-        start_date: c.start_date ?? null, end_date: c.end_date ?? null,
-        premium_cents: toCents(c.amount),
-        notes: t('ai.fromAi'),
-      }
-      if (!body.start_date || !body.end_date) { notify('err', t('ai.needDate')); return }
-    } else if (fill === 'inspection') {
-      path = `/api/vehicles/${vehicleId}/inspections`
-      body = {
-        inspect_date: c.inspect_date ?? null,
-        result: c.result === 'fail' ? 'fail' : 'pass',
-        next_date: c.next_date ?? null, notes: t('ai.fromAi'),
-      }
-      if (!body.inspect_date) { notify('err', t('ai.needDate')); return }
-    }
-    try {
-      const r = await fetch(path, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (!r.ok) {
-        const e = await r.json().catch(() => null)
-        throw new Error(e?.error?.code ?? 'unknown')
-      }
-      await resolve(j, 'confirmed')
-    } catch (e: any) {
-      notify('err', t(e?.message === 'validation_error' ? 'error.validation' : 'error.unknown'))
-    }
-  }
+  const defs = FIELDS[docType] ?? []
+  const fillable = FILLABLE.has(docType)
 
   return (
     <div>
@@ -182,8 +282,8 @@ export default function AiImport() {
       <div className="card">
         <label>{t('ai.docType')}
           <select value={docType} onChange={(e) => setDocType(e.target.value)}>
-            {DOC_TYPES.map((d) => (
-              <option key={d.id} value={d.id}>{t(`ai.dt.${d.id}`)}</option>
+            {Object.keys(FIELDS).map((d) => (
+              <option key={d} value={d}>{t(`ai.dt.${d}`)}</option>
             ))}
           </select>
         </label>{' '}
@@ -202,44 +302,87 @@ export default function AiImport() {
         )}
         {!canEdit && <p className="muted">{t('mobile.readonly')}</p>}
       </div>
-      {jobs.map((j) => (
-        <div key={j.key} className="card ai-job">
-          <h3>{j.filename}</h3>
-          {j.status === 'uploading' && <p className="muted">{t('ai.uploading')}</p>}
-          {j.status === 'recognizing' && <p className="muted">{t('ai.recognizing')}</p>}
-          {j.status === 'failed' && <p className="error">{t('ai.failed')}: {j.error}</p>}
-          {j.duplicate && <p className="error">{t('ai.duplicate')}</p>}
-          {j.candidates && (
-            <table className="kv"><tbody>
-              {Object.entries(j.candidates).map(([k, v]) => (
-                <tr key={k}><th>{t(`ai.f.${k}`)}</th>
-                  <td>{v == null ? t('common.notFilled') : String(v)}</td></tr>
-              ))}
-            </tbody></table>
-          )}
-          <div className="row-actions">
-            {j.status === 'pending' && fill && (
-              <button className="primary" disabled={!canEdit}
-                onClick={() => submitFill(j)}>
-                {t('ai.fillSubmit')}
-              </button>
-            )}
-            {j.status === 'pending' && !fill && (
-              <span className="muted">{t('ai.manualOnly')}</span>
-            )}
+      {jobs.map((j) => {
+        const jdefs = FIELDS[j.docType] ?? defs
+        return (
+          <div key={j.key} className="card ai-job">
+            <h3>{j.filename}</h3>
+            {j.status === 'uploading' && <p className="muted">{t('ai.uploading')}</p>}
+            {j.status === 'recognizing' && <p className="muted">{t('ai.recognizing')}</p>}
+            {j.status === 'failed' && <p className="error">{t('ai.failed')}: {j.error}</p>}
+            {j.duplicate && <p className="error">{t('ai.duplicate')}</p>}
             {j.status === 'pending' && (
-              <button disabled={!canEdit} onClick={() => resolve(j, 'cancelled')}>
-                {t('common.cancel')}
-              </button>
+              <table className="kv"><tbody>
+                {jdefs.map((f) => (
+                  <tr key={f.key}>
+                    <th>{t(`ai.f.${f.key}`)}{f.required ? ' *' : ''}</th>
+                    <td>
+                      {f.kind === 'select' ? (
+                        <select value={j.edits[f.key] ?? ''}
+                          onChange={(ev) => editField(j.key, f.key, ev.target.value)}>
+                          <option value="">—</option>
+                          <option value="pass">{t('inspection.pass')}</option>
+                          <option value="fail">{t('inspection.fail')}</option>
+                        </select>
+                      ) : (
+                        <input
+                          type={f.kind === 'date' ? 'date'
+                            : f.kind === 'datetime' ? 'text' : 'text'}
+                          placeholder={f.kind === 'datetime' ? 'YYYY-MM-DD HH:MM' : ''}
+                          value={j.edits[f.key] ?? ''}
+                          onChange={(ev) => editField(j.key, f.key, ev.target.value)} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+                {j.docType === 'component_package' && (
+                  <tr>
+                    <th>{t('ai.sourceRecord')} *</th>
+                    <td>
+                      <select value={j.sourceKey}
+                        onChange={(ev) => patch(j.key, { sourceKey: ev.target.value })}>
+                        <option value="">—</option>
+                        {sources.map((s) => (
+                          <option key={s.id} value={s.id}>{s.label}</option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                )}
+              </tbody></table>
             )}
-            {(j.status === 'confirmed' || j.status === 'cancelled') && (
-              <span className={`badge rm-${j.status === 'confirmed' ? 'read' : 'read'}`}>
-                {t(j.status === 'confirmed' ? 'ai.confirmed' : 'ai.cancelled')}
-              </span>
-            )}
+            <div className="row-actions">
+              {j.status === 'pending' && fillable && (
+                <button className="primary" disabled={!canEdit}
+                  onClick={() => commit(j, false)}>
+                  {t('ai.fillSubmit')}
+                </button>
+              )}
+              {j.status === 'pending' && !fillable && (
+                <span className="muted">{t('ai.manualOnly')}</span>
+              )}
+              {j.status === 'pending' && j.allowForce && (
+                <button disabled={!canEdit}
+                  onClick={() => {
+                    if (window.confirm(t('ai.forceConfirm'))) commit(j, true)
+                  }}>
+                  {t('ai.forceSubmit')}
+                </button>
+              )}
+              {j.status === 'pending' && (
+                <button disabled={!canEdit} onClick={() => cancel(j)}>
+                  {t('common.cancel')}
+                </button>
+              )}
+              {(j.status === 'confirmed' || j.status === 'cancelled') && (
+                <span className="badge rm-read">
+                  {t(j.status === 'confirmed' ? 'ai.confirmed' : 'ai.cancelled')}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
     </div>
   )
 }

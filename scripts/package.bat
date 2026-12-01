@@ -1,6 +1,7 @@
 @echo off
-REM Build Windows executable. Requires: python -m pip install pyinstaller
+REM 打包 Windows 可执行程序
+REM 前置：pip install pyinstaller
 cd /d %~dp0..\backend
-python -m PyInstaller mygarage.spec --noconfirm || exit /b 1
+pyinstaller mygarage.spec --noconfirm || exit /b 1
 echo.
-echo Copy frontend\dist into backend\dist\mygarage\frontend\dist, then distribute the whole backend\dist\mygarage folder.
+echo 将 frontend\dist 复制到 backend\dist\mygarage\frontend\dist 后，分发 backend\dist\mygarage 整个文件夹。

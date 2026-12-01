@@ -363,3 +363,8 @@ CREATE TABLE IF NOT EXISTS ai_imports (
 );
 CREATE INDEX IF NOT EXISTS idx_ai_imports_attachment ON ai_imports(attachment_id);
 """))
+
+MIGRATIONS.append((17, """
+ALTER TABLE ai_imports ADD COLUMN business_table TEXT;
+ALTER TABLE ai_imports ADD COLUMN business_id TEXT;
+"""))

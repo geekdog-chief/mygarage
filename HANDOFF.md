@@ -24,6 +24,16 @@
 - Phase 2 Phase 2 全部完成。**Phase 3 财务后端已交付（12-01）**：v13 transactions 表（部分唯一索引防重复记账）+ v14 五表补 transaction_id 列；账本 API（查询/手工杂费/四口径汇总含数据覆盖说明）；8 业务模块 create 自动流水（金额>0 才生成，零金额不进账本）；零部件回填所属流水（spec 十五同一 transaction_id）；出售报废收入流水（sold→sale/scrapped→scrap）；后端 180/180 双环境通过；Finance.tsx 前端页已交付（生命周期净成本卡+按年/按类别汇总+杂费手工记账+流水列表+统计范围提示），tsc/build 通过。剩余：ChatGPT 审计 + 用户 push。。
 - **Phase 4 提醒已交付（12-01，v15）**：maintenance_rules（时间/里程双条件、source 区分厂家参考/自定义、至少一项间隔）+ reminders（四态状态机 + 开提醒部分唯一索引 + done 抑制重建）；引擎四类来源（保养锚点=同项目最近记录、无锚点不推算、规则级 lead_days 优先全局；故障未终态+expected_date；保险每车最近保单；年检最近记录 next_date），本地轮询无后台服务（裁决覆盖 spec 十七章后台服务原文）；前端 Reminders 页 + 导航未读徽标 + Home 待处理卡 + 60s 轮询与 visibilitychange 补查 + 桌面通知（设置页授权开关）+ 中英 i18n。后端 208/208 双环境通过，tsc/build 通过，E2E（真实 uvicorn + Playwright）截图验证。车辆删除联动清理两新表（vehicles.py BUSINESS_TABLES）。待办：ChatGPT 审计（与财务合并送审）、用户 push。
 - **Phase 5 AI 录入已交付（12-01，v16）**：ai_imports 表 + app/ai.py 适配层（Ollama urllib 零新依赖；配置位 ai_provider/ai_base_url/ai_model 在 app_settings，不硬编码，默认 ollama/127.0.0.1:11434/gemma4:latest；固定中文结构化 JSON 提示词；金额归一整数分、日期归一 ISO、识别不出留空不编造、十类单据白名单）；routers/ai.py（单图/批量识别逐图隔离、sha256 重复检测、resolve 确认/取消、imports 历史、config 端点）；AI 不直写业务表（铁律），确认后走现有业务端点写入并自动流水；attachments/vehicles 两文件 REF_CHECKS 加 ai_imports。后端 227/227 双环境通过，tsc/build 通过；E2E 为桩模型全链路（实机 gemma4 识别质量待用户自验；模型服务由用户实机 Ollama 提供）。前端 AiImport 页 + 导航 + zh/en 395 键对齐。待办：ChatGPT 审计（财务+提醒+AI 合并送审）、用户 push。
+- **AI 模块审计整改已交付（12-01 晚，v17）**：
+  P1-1 年检 result 强制显式 pass/fail（前后端双闸，未知值零写入）；
+  P1-2 幂等：`POST /api/ai/imports/{id}/commit` 单事务"条件 UPDATE 状态闸门（pending→confirmed，0 行即 409 already_resolved）→ 业务写入 → 回写 business_ref"，校验失败整体回滚回 pending 可安全重试；双击/断网重试/4 线程并发实测只落一条；前端 409 already_resolved 视为成功；
+  P2-3 候选可编辑 + raw_json 保留模型原始输出；金额 UI 按元、单次换算为分；
+  P2-4 sha256 重复硬阻断（409 duplicate_content），force=true 为人工覆盖通道；
+  P2-5 ai_write.py 统一写入层：维修单/零部件（来源归属校验）/保养说明书（存 reference 规则）/购车发票（只填 NULL 字段，空≠0）；
+  P2-6 PDF 诚实不支持：非 image/* 识别 422 并提示逐页导出图片，未引入 PDF 库；
+  附带修复：transactions 补进车辆删除清单（预存 FK 500）、energy 动力校验与业务路由对齐。
+  后端 244/244（新增 test_ai_rectify.py 17 用例），tsc/build 通过，三场景 E2E（桩模型）实测。
+  未解决问题：真实 gemma4 识别质量用户自验；PDF 多页支持待将来引入本地 PDF 渲染后再评估。
 - Phase 6 备份恢复，未开始。
 - 遗留待办（KNOWN_ISSUES）：P1 文件删除与事务窗口（阶段末前清）、P2 保养页 UTC 日期（下次改保养模块时顺手）。
 - 测试纪律：回归必须在无 dist 干净环境跑；带 dist 结果仅作参考。
