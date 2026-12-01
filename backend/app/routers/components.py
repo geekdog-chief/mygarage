@@ -9,13 +9,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..auth import require_write
 from ..db import db_session, require_active
+from .transactions import create_txn
 from ..schemas import ComponentRecordIn
 
 router = APIRouter(prefix="/vehicles", tags=["components"])
 
 COLUMNS = ("id, vehicle_id, name, brand, model, part_position, "
            "unit_price_cents, purchase_channel, warranty, notes, "
-           "repair_id, maintenance_id, created_at")
+           "repair_id, maintenance_id, transaction_id, created_at")
 
 SOURCE_SQL = """
 SELECT {c},
@@ -115,12 +116,25 @@ def create_component(vehicle_id: str, body: ComponentRecordIn, request: Request,
     _check_source(conn, vehicle_id, body)
     cid = str(uuid.uuid4())
     conn.execute(
-        f"INSERT INTO component_records ({COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        f"INSERT INTO component_records ({COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (cid, vehicle_id, body.name, body.brand, body.model, body.part_position,
          body.unit_price_cents, body.purchase_channel, body.warranty, body.notes,
-         body.repair_id, body.maintenance_id,
+         body.repair_id, body.maintenance_id, None,
          datetime.now().isoformat(timespec="seconds")),
     )
+    # 零部件不独立生成流水（spec 十五：与业务记录关联同一 transaction_id）
+    src_txn = None
+    if body.repair_id is not None:
+        r = conn.execute("SELECT transaction_id FROM repair_records WHERE id = ?",
+                         (body.repair_id,)).fetchone()
+        src_txn = r["transaction_id"] if r else None
+    if src_txn is None and body.maintenance_id is not None:
+        r = conn.execute("SELECT transaction_id FROM maintenance_records WHERE id = ?",
+                         (body.maintenance_id,)).fetchone()
+        src_txn = r["transaction_id"] if r else None
+    if src_txn is not None:
+        conn.execute("UPDATE component_records SET transaction_id = ? WHERE id = ?",
+                     (src_txn, cid))
     row = conn.execute(
         SOURCE_SQL + "WHERE c.id = ?", (cid,),
     ).fetchone()

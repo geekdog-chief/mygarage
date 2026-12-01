@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..auth import require_write
 from ..db import db_session, require_active
+from .transactions import create_txn
 from ..schemas import RepairRecordIn
 
 router = APIRouter(prefix="/vehicles", tags=["repairs"])
@@ -102,6 +103,13 @@ def create_repair(vehicle_id: str, body: RepairRecordIn, request: Request,
             "INSERT OR IGNORE INTO repair_fault_links (repair_id, fault_id) "
             "VALUES (?, ?)", (rid, fid),
         )
+
+    if body.amount_cents is not None and body.amount_cents > 0:
+        tid = create_txn(conn, vehicle_id, str(body.repair_date),
+                         "expense", "repair", body.amount_cents,
+                         "repair_records", rid, None)
+        conn.execute("UPDATE repair_records SET transaction_id = ? WHERE id = ?",
+                     (tid, rid))
     row = conn.execute(
         f"SELECT {COLUMNS} FROM repair_records WHERE id = ?", (rid,)
     ).fetchone()

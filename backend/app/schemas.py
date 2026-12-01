@@ -292,3 +292,31 @@ class DisposalRecordIn(BaseModel):
     price_cents: Optional[int] = Field(default=None, ge=0)
     party: Optional[str] = Field(default=None, max_length=500)
     notes: Optional[str] = Field(default=None, max_length=500)
+
+
+EXPENSE_CATEGORIES = {"purchase", "energy", "maintenance", "repair",
+                      "insurance", "inspection", "misc", "other"}
+INCOME_CATEGORIES = {"sale", "scrap", "other_income"}
+
+
+class TransactionIn(BaseModel):
+    """手工流水录入（杂费等；ref 关联仅自动流水使用，手工强制为空）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    vehicle_id: str
+    txn_date: date
+    direction: Literal["expense", "income"]
+    category: str = Field(min_length=1, max_length=30)
+    amount_cents: int = Field(ge=1)
+    notes: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("category")
+    @classmethod
+    def _category_matches_direction(cls, v: str, info) -> str:
+        d = info.data.get("direction")
+        if d == "expense" and v not in EXPENSE_CATEGORIES:
+            raise ValueError("not_an_expense_category")
+        if d == "income" and v not in INCOME_CATEGORIES:
+            raise ValueError("not_an_income_category")
+        return v

@@ -22,6 +22,7 @@ from .routers import odometer as odometer_router
 from .routers import repairs as repairs_router
 from .routers import settings as settings_router
 from .routers import system as system_router
+from .routers import transactions as transactions_router
 from .routers import vehicles
 
 
@@ -70,6 +71,7 @@ def create_app(paths: dict | None = None) -> FastAPI:
 
     app.include_router(auth_router.router, prefix="/api")
     app.include_router(system_router.router, prefix="/api")
+    app.include_router(transactions_router.router, prefix="/api")
     app.include_router(vehicles.router, prefix="/api")
     app.include_router(attachments.router, prefix="/api")
     app.include_router(settings_router.router, prefix="/api")

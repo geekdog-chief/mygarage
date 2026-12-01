@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..auth import require_write
 from ..db import db_session, require_active
+from .transactions import create_txn
 from ..schemas import EnergyRecordIn
 
 router = APIRouter(prefix="/vehicles", tags=["energy"])
@@ -89,6 +90,12 @@ def create_energy(vehicle_id: str, body: EnergyRecordIn, request: Request,
          int(body.is_full), None, body.notes,
          datetime.now().isoformat(timespec="seconds")),
     )
+    if body.amount_cents is not None and body.amount_cents > 0:
+        tid = create_txn(conn, vehicle_id, str(body.energy_time)[:10],
+                         "expense", "energy", body.amount_cents,
+                         "energy_records", eid, None)
+        conn.execute("UPDATE energy_records SET transaction_id = ? WHERE id = ?",
+                     (tid, eid))
     row = conn.execute(
         f"SELECT {COLUMNS} FROM energy_records WHERE id = ?", (eid,)
     ).fetchone()

@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..auth import require_write
 from ..db import db_session
+from .transactions import create_txn
 from ..schemas import DisposalRecordIn
 
 router = APIRouter(prefix="/vehicles", tags=["disposal"])
@@ -68,7 +69,7 @@ def create_disposal(vehicle_id: str, body: DisposalRecordIn, request: Request,
         raise HTTPException(status_code=409,
                             detail={"code": "vehicle_already_disposed"})
     did = str(uuid.uuid4())
-    # 同事务：处置记录 + 车辆状态流转；任一失败整体回滚
+    # 同事务：处置记录 + 车辆状态流转 + 收入流水；任一失败整体回滚
     conn.execute(
         f"INSERT INTO disposal_records ({COLUMNS}) VALUES (?,?,?,?,?,?,?,?)",
         (did, vehicle_id, str(body.disposal_date), body.method, body.price_cents,
@@ -82,6 +83,11 @@ def create_disposal(vehicle_id: str, body: DisposalRecordIn, request: Request,
          datetime.now().isoformat(timespec="seconds"),
          datetime.now().isoformat(timespec="seconds"), vehicle_id),
     )
+    if body.price_cents is not None and body.price_cents > 0:
+        inc_cat = "sale" if body.method == "sold" else "scrap"
+        create_txn(conn, vehicle_id, str(body.disposal_date),
+                   "income", inc_cat, body.price_cents,
+                   "disposal_records", did, None)
     rec = conn.execute(
         f"SELECT {COLUMNS} FROM disposal_records WHERE id = ?", (did,)).fetchone()
     d = dict(rec)

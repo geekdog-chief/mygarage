@@ -9,12 +9,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..auth import require_write
 from ..db import db_session, require_active
+from .transactions import create_txn
 from ..schemas import InsuranceRecordIn
 
 router = APIRouter(prefix="/vehicles", tags=["insurance"])
 
 COLUMNS = ("id, vehicle_id, company, coverage, policy_no, start_date, "
-           "end_date, premium_cents, attachment_id, notes, created_at")
+           "end_date, premium_cents, transaction_id, attachment_id, notes, created_at")
 
 
 def get_db(request: Request):
@@ -70,12 +71,18 @@ def create_insurance(vehicle_id: str, body: InsuranceRecordIn, request: Request,
             )
     iid = str(uuid.uuid4())
     conn.execute(
-        f"INSERT INTO insurance_records ({COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        f"INSERT INTO insurance_records ({COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
         (iid, vehicle_id, body.company, body.coverage, body.policy_no,
-         str(body.start_date), str(body.end_date), body.premium_cents,
+         str(body.start_date), str(body.end_date), body.premium_cents, None,
          body.attachment_id, body.notes,
          datetime.now().isoformat(timespec="seconds")),
     )
+    if body.premium_cents is not None and body.premium_cents > 0:
+        tid = create_txn(conn, vehicle_id, str(body.start_date),
+                         "expense", "insurance", body.premium_cents,
+                         "insurance_records", iid, None)
+        conn.execute("UPDATE insurance_records SET transaction_id = ? WHERE id = ?",
+                     (tid, iid))
     row = conn.execute(
         f"SELECT {COLUMNS} FROM insurance_records WHERE id = ?", (iid,)
     ).fetchone()

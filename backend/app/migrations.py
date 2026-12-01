@@ -284,3 +284,34 @@ CREATE TABLE IF NOT EXISTS disposal_records (
 CREATE INDEX IF NOT EXISTS idx_disposal_vehicle
   ON disposal_records(vehicle_id);
 """))
+
+
+MIGRATIONS.append((13, """
+CREATE TABLE IF NOT EXISTS transactions (
+  id TEXT PRIMARY KEY,
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  txn_date TEXT NOT NULL,
+  direction TEXT NOT NULL CHECK (direction IN ('expense','income')),
+  category TEXT NOT NULL CHECK (category IN (
+    'purchase','energy','maintenance','repair','insurance','inspection',
+    'misc','other',
+    'sale','scrap','other_income'
+  )),
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  ref_table TEXT,
+  ref_id TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_txn_vehicle_date
+  ON transactions(vehicle_id, txn_date);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_txn_ref
+  ON transactions(ref_table, ref_id) WHERE ref_id IS NOT NULL;
+"""))
+
+MIGRATIONS.append((14, """
+ALTER TABLE insurance_records ADD COLUMN transaction_id TEXT;
+ALTER TABLE inspection_records ADD COLUMN transaction_id TEXT;
+ALTER TABLE accident_records ADD COLUMN transaction_id TEXT;
+ALTER TABLE component_records ADD COLUMN transaction_id TEXT;
+"""))
