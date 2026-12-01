@@ -382,3 +382,22 @@ export const accidentsApi = {
     api<AccidentRecord>(`/api/vehicles/${vehicleId}/accidents`,
       { method: 'POST', body: JSON.stringify(body) }),
 }
+
+export interface DisposalRecord {
+  id: string
+  vehicle_id: string
+  disposal_date: string
+  method: 'sold' | 'scrapped'
+  price_cents: number | null
+  party: string | null
+  notes: string | null
+  created_at: string
+}
+
+export const disposalApi = {
+  get: (vehicleId: string) =>
+    api<DisposalRecord | null>(`/api/vehicles/${vehicleId}/disposal`),
+  create: (vehicleId: string, body: Record<string, unknown>) =>
+    api<DisposalRecord>(`/api/vehicles/${vehicleId}/disposal`,
+      { method: 'POST', body: JSON.stringify(body) }),
+}

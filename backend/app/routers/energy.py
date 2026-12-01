@@ -8,7 +8,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..auth import require_write
-from ..db import db_session
+from ..db import db_session, require_active
 from ..schemas import EnergyRecordIn
 
 router = APIRouter(prefix="/vehicles", tags=["energy"])
@@ -51,6 +51,7 @@ def create_energy(vehicle_id: str, body: EnergyRecordIn, request: Request,
                   _w=Depends(require_write),
                   conn: sqlite3.Connection = Depends(get_db)):
     _get_vehicle_or_404(conn, vehicle_id)
+    require_active(conn, vehicle_id)
     # 能源类型与动力类型匹配校验（后端最终校验）
     vrow = conn.execute(
         "SELECT power_type FROM vehicles WHERE id = ?", (vehicle_id,)).fetchone()

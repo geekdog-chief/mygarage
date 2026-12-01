@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import sqlite3
+
+from fastapi import HTTPException
 from contextlib import contextmanager
 
 from . import migrations
@@ -41,3 +43,16 @@ def db_session(paths: dict):
         raise
     finally:
         conn.close()
+
+
+def require_active(conn: sqlite3.Connection, vehicle_id: str) -> None:
+    """业务记录写端点守卫：非 active 车辆（sold/scrapped/removed）拒绝新增。
+
+    spec 六章：出售或报废不改变历史，但车辆不能继续添加业务记录。
+    GET 历史不受限，仅写端点调用本函数。
+    """
+    row = conn.execute(
+        "SELECT status FROM vehicles WHERE id = ?", (vehicle_id,)).fetchone()
+    if row is not None and row["status"] != "active":
+        raise HTTPException(status_code=409,
+                            detail={"code": "vehicle_not_active"})

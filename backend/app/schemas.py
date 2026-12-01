@@ -280,3 +280,15 @@ class AccidentRecordIn(BaseModel):
         if not v:
             raise ValueError("blank_description")
         return v
+
+
+class DisposalRecordIn(BaseModel):
+    """出售/报废处置记录。创建时同事务把车辆状态置为 sold/scrapped。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    disposal_date: date
+    method: Literal["sold", "scrapped"]
+    price_cents: Optional[int] = Field(default=None, ge=0)
+    party: Optional[str] = Field(default=None, max_length=500)
+    notes: Optional[str] = Field(default=None, max_length=500)

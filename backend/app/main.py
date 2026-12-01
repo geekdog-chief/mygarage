@@ -15,6 +15,7 @@ from .routers import energy as energy_router
 from .routers import inspection as inspection_router
 from .routers import insurance as insurance_router
 from .routers import components as components_router
+from .routers import disposal as disposal_router
 from .routers import faults as faults_router
 from .routers import maintenance as maintenance_router
 from .routers import odometer as odometer_router
@@ -81,6 +82,7 @@ def create_app(paths: dict | None = None) -> FastAPI:
     app.include_router(insurance_router.router, prefix="/api")
     app.include_router(inspection_router.router, prefix="/api")
     app.include_router(accidents_router.router, prefix="/api")
+    app.include_router(disposal_router.router, prefix="/api")
 
     if dist is not None:
         assets = dist / "assets"

@@ -8,7 +8,7 @@ from datetime import date, datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..auth import require_write
-from ..db import db_session
+from ..db import db_session, require_active
 from ..schemas import AccidentRecordIn
 
 router = APIRouter(prefix="/vehicles", tags=["accidents"])
@@ -50,6 +50,7 @@ def create_accident(vehicle_id: str, body: AccidentRecordIn, request: Request,
                     _w=Depends(require_write),
                     conn: sqlite3.Connection = Depends(get_db)):
     _get_vehicle_or_404(conn, vehicle_id)
+    require_active(conn, vehicle_id)
     if body.accident_date > date.today():
         raise HTTPException(
             status_code=422,

@@ -8,7 +8,7 @@ from datetime import date, datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..auth import require_write
-from ..db import db_session
+from ..db import db_session, require_active
 from ..schemas import InspectionRecordIn
 
 router = APIRouter(prefix="/vehicles", tags=["inspection"])
@@ -52,6 +52,7 @@ def create_inspection(vehicle_id: str, body: InspectionRecordIn, request: Reques
                       _w=Depends(require_write),
                       conn: sqlite3.Connection = Depends(get_db)):
     _get_vehicle_or_404(conn, vehicle_id)
+    require_active(conn, vehicle_id)
     if body.inspect_date > date.today():
         raise HTTPException(
             status_code=422,

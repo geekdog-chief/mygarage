@@ -8,7 +8,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..auth import require_write
-from ..db import db_session
+from ..db import db_session, require_active
 from ..schemas import ComponentRecordIn
 
 router = APIRouter(prefix="/vehicles", tags=["components"])
@@ -111,6 +111,7 @@ def create_component(vehicle_id: str, body: ComponentRecordIn, request: Request,
                      _w=Depends(require_write),
                      conn: sqlite3.Connection = Depends(get_db)):
     _get_vehicle_or_404(conn, vehicle_id)
+    require_active(conn, vehicle_id)
     _check_source(conn, vehicle_id, body)
     cid = str(uuid.uuid4())
     conn.execute(

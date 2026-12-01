@@ -8,7 +8,7 @@ from datetime import date, datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..auth import require_write
-from ..db import db_session
+from ..db import db_session, require_active
 from ..schemas import FaultRecordIn, FaultStatusPatch
 
 router = APIRouter(prefix="/vehicles", tags=["faults"])
@@ -92,6 +92,7 @@ def create_fault(vehicle_id: str, body: FaultRecordIn, request: Request,
                  _w=Depends(require_write),
                  conn: sqlite3.Connection = Depends(get_db)):
     _get_vehicle_or_404(conn, vehicle_id)
+    require_active(conn, vehicle_id)
     _check_date_not_future(body.found_date)  # 发现日期禁止未来；预计处理日期允许未来
     _check_attachment(conn, body.attachment_id)
     fid = str(uuid.uuid4())

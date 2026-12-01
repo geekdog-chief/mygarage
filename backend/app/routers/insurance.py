@@ -8,7 +8,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..auth import require_write
-from ..db import db_session
+from ..db import db_session, require_active
 from ..schemas import InsuranceRecordIn
 
 router = APIRouter(prefix="/vehicles", tags=["insurance"])
@@ -51,6 +51,7 @@ def create_insurance(vehicle_id: str, body: InsuranceRecordIn, request: Request,
                      _w=Depends(require_write),
                      conn: sqlite3.Connection = Depends(get_db)):
     _get_vehicle_or_404(conn, vehicle_id)
+    require_active(conn, vehicle_id)
     if body.attachment_id is not None:
         row = conn.execute(
             "SELECT id, category FROM attachments WHERE id = ?", (body.attachment_id,)

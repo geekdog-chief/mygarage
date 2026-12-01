@@ -267,5 +267,20 @@
   "accidents.progressHint": "e.g. Reported / Assessing / Settled",
   "accidents.photo": "Scene Photo",
   "accidents.attached": "Photo attached",
-  "accidents.add": "Add Accident"
+  "accidents.add": "Add Accident",
+  "nav.disposal": "Disposal",
+  "disposal.title": "Sell / Scrap",
+  "disposal.date": "Disposal Date",
+  "disposal.method": "Method",
+  "disposal.sold": "Sold",
+  "disposal.scrapped": "Scrapped",
+  "disposal.price": "Price / Residual (CNY)",
+  "disposal.party": "Buyer / Recycler",
+  "disposal.buyerHint": "Buyer name & contact",
+  "disposal.recyclerHint": "Recycler name",
+  "disposal.submit": "Confirm Disposal",
+  "disposal.warning": "After disposal the vehicle becomes sold/scrapped and cannot accept new records. All history is kept. Irreversible.",
+  "disposal.recordTitle": "Disposal Record",
+  "disposal.historyKept": "All business history is preserved.",
+  "disposal.alreadyDisposed": "This vehicle is already disposed."
 }

@@ -3,6 +3,7 @@ import Layout from './Layout'
 import Attachments from './pages/Attachments'
 import Components from './pages/Components'
 import Accidents from './pages/Accidents'
+import Disposal from './pages/Disposal'
 import Energy from './pages/Energy'
 import Faults from './pages/Faults'
 import Repairs from './pages/Repairs'
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/insurance" element={<Insurance />} />
         <Route path="/inspection" element={<Inspection />} />
         <Route path="/accidents" element={<Accidents />} />
+        <Route path="/disposal" element={<Disposal />} />
         <Route path="/attachments" element={<Attachments />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
