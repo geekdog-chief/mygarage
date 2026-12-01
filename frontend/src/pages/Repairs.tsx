@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ApiError, attachmentApi, faultsApi, repairsApi, readFileAsBase64, vehicleApi,
   type FaultRecord, type RepairRecord, type Vehicle,
@@ -38,6 +38,8 @@ export default function Repairs() {
   const [attachmentId, setAttachmentId] = useState<string | null>(null)
   const [attachmentName, setAttachmentName] = useState('')
   const [error, setError] = useState('')
+  const vidRef = useRef(vid)
+  useEffect(() => { vidRef.current = vid }, [vid])
 
   useEffect(() => {
     vehicleApi.list().then((list) => {
@@ -74,6 +76,7 @@ export default function Repairs() {
   }
 
   const resetForm = () => {
+    setDate(today)  // 切车时日期一并重置为当天（本地日期）
     setOdo(''); setItem(''); setAmount(''); setResult(''); setNotes('')
     setResolved(true); setRecurred(false); setSelFaults(new Set())
     setAttachmentId(null); setAttachmentName('')
@@ -82,6 +85,7 @@ export default function Repairs() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!vid) return
+    const submitVid = vid  // 竞态标记：仅当车未切走才刷新与重置
     let odometer: number | null = null
     if (odo.trim() !== '') {
       const v = Number(odo)
@@ -101,10 +105,12 @@ export default function Repairs() {
         resolved, recurred, fault_ids: [...selFaults],
         notes: notes.trim() || null, attachment_id: attachmentId,
       })
+      if (vidRef.current !== submitVid) return  // 提交期间已切车：不刷新不重置
       notify('ok', t('notify.saved'))
       resetForm()
       load()
     } catch (err) {
+      if (vidRef.current !== submitVid) return
       notify('err', err instanceof ApiError ? err.code : t('error.network'))
     }
   }
@@ -154,9 +160,11 @@ export default function Repairs() {
               const f = e.target.files?.[0]
               e.target.value = ''
               if (!f) return
-              try {
+              const uploadVid = vidRef.current  // 竞态标记
+            try {
                 const b64 = await readFileAsBase64(f)
                 const att = await attachmentApi.upload(f.name, 'repairs', f.type || null, b64)
+                if (vidRef.current !== uploadVid) return  // 上传期间已切车：丢弃结果
                 setAttachmentId(att.id); setAttachmentName(f.name)
               } catch { notify('err', t('error.network')) }
             }} />
