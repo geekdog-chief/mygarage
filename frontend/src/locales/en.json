@@ -221,5 +221,21 @@
   "energy.isFull": "Full",
   "energy.fullMark": "Full",
   "energy.autoPrice": "Unit price auto-calculated when amount and quantity are both provided.",
-  "energy.add": "Add Energy Record"
+  "energy.add": "Add Energy Record",
+  "nav.insurance": "Insurance",
+  "insurance.title": "Insurance Records",
+  "insurance.company": "Company",
+  "insurance.coverage": "Coverage",
+  "insurance.coverageHint": "e.g. Compulsory / Third-party / Own damage",
+  "insurance.policyNo": "Policy No.",
+  "insurance.start": "Start Date",
+  "insurance.end": "End Date",
+  "insurance.period": "Period",
+  "insurance.premium": "Premium (CNY)",
+  "insurance.policyDoc": "Policy Document",
+  "insurance.attached": "Policy attached",
+  "insurance.daysLeft": "Days Left",
+  "insurance.expired": "Expired",
+  "insurance.add": "Add Policy",
+  "insurance.days": "days"
 }

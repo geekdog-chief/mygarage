@@ -212,3 +212,23 @@ CREATE TABLE IF NOT EXISTS energy_records (
 CREATE INDEX IF NOT EXISTS idx_energy_vehicle_time
   ON energy_records(vehicle_id, energy_time);
 """))
+
+
+MIGRATIONS.append((9, """
+CREATE TABLE IF NOT EXISTS insurance_records (
+  id TEXT PRIMARY KEY,
+  vehicle_id TEXT NOT NULL REFERENCES vehicles(id),
+  company TEXT NOT NULL,
+  coverage TEXT NOT NULL,
+  policy_no TEXT,
+  start_date TEXT NOT NULL,
+  end_date TEXT NOT NULL,
+  premium_cents INTEGER CHECK (premium_cents IS NULL OR premium_cents >= 0),
+  attachment_id TEXT REFERENCES attachments(id),
+  notes TEXT,
+  created_at TEXT NOT NULL,
+  CHECK (end_date >= start_date)
+);
+CREATE INDEX IF NOT EXISTS idx_insurance_vehicle_end
+  ON insurance_records(vehicle_id, end_date);
+"""))

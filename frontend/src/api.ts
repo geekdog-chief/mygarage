@@ -318,3 +318,25 @@ export const energyApi = {
     api<EnergyRecord>(`/api/vehicles/${vehicleId}/energy`,
       { method: 'POST', body: JSON.stringify(body) }),
 }
+
+export interface InsuranceRecord {
+  id: string
+  vehicle_id: string
+  company: string
+  coverage: string
+  policy_no: string | null
+  start_date: string
+  end_date: string
+  premium_cents: number | null
+  attachment_id: string | null
+  notes: string | null
+  created_at: string
+}
+
+export const insuranceApi = {
+  list: (vehicleId: string) =>
+    api<InsuranceRecord[]>(`/api/vehicles/${vehicleId}/insurance`),
+  create: (vehicleId: string, body: Record<string, unknown>) =>
+    api<InsuranceRecord>(`/api/vehicles/${vehicleId}/insurance`,
+      { method: 'POST', body: JSON.stringify(body) }),
+}

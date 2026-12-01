@@ -6,6 +6,7 @@ import Energy from './pages/Energy'
 import Faults from './pages/Faults'
 import Repairs from './pages/Repairs'
 import Home from './pages/Home'
+import Insurance from './pages/Insurance'
 import Maintenance from './pages/Maintenance'
 import Odometer from './pages/Odometer'
 import Settings from './pages/Settings'
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/repairs" element={<Repairs />} />
         <Route path="/components" element={<Components />} />
         <Route path="/energy" element={<Energy />} />
+        <Route path="/insurance" element={<Insurance />} />
         <Route path="/attachments" element={<Attachments />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />

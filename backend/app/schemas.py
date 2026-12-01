@@ -213,3 +213,34 @@ class EnergyRecordIn(BaseModel):
     unit_price: Optional[float] = Field(default=None, ge=0)
     is_full: bool = False
     notes: Optional[str] = Field(default=None, max_length=500)
+
+
+class InsuranceRecordIn(BaseModel):
+    """保险记录。起止日期允许未来（可预购续保），但止期不得早于起期。提醒归 Phase 4。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    company: str = Field(min_length=1, max_length=200)
+    coverage: str = Field(min_length=1, max_length=200)
+    policy_no: Optional[str] = Field(default=None, max_length=100)
+    start_date: date
+    end_date: date
+    premium_cents: Optional[int] = Field(default=None, ge=0)
+    attachment_id: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("company", "coverage")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("blank")
+        return v
+
+    @field_validator("end_date")
+    @classmethod
+    def _end_after_start(cls, v: date, info) -> date:
+        start = info.data.get("start_date")
+        if start is not None and v < start:
+            raise ValueError("end_before_start")
+        return v

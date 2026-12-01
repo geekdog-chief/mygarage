@@ -221,5 +221,21 @@
   "energy.isFull": "满充/加满",
   "energy.fullMark": "满",
   "energy.autoPrice": "金额与量齐全时单价自动计算。",
-  "energy.add": "添加能源记录"
+  "energy.add": "添加能源记录",
+  "nav.insurance": "保险",
+  "insurance.title": "保险记录",
+  "insurance.company": "保险公司",
+  "insurance.coverage": "险种",
+  "insurance.coverageHint": "如：交强险 / 商业三者 / 车损险",
+  "insurance.policyNo": "保单号",
+  "insurance.start": "起保日期",
+  "insurance.end": "止期",
+  "insurance.period": "保险期间",
+  "insurance.premium": "保费 (元)",
+  "insurance.policyDoc": "保单附件",
+  "insurance.attached": "已选保单",
+  "insurance.daysLeft": "距到期",
+  "insurance.expired": "已过期",
+  "insurance.add": "添加保单",
+  "insurance.days": "天"
 }
