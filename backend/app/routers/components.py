@@ -20,7 +20,9 @@ COLUMNS = ("id, vehicle_id, name, brand, model, part_position, "
 SOURCE_SQL = """
 SELECT {c},
        r.repair_date  AS src_repair_date,  r.item  AS src_repair_item,
-       m.record_date  AS src_maint_date,   m.item  AS src_maint_item
+       r.odometer     AS src_repair_odometer,
+       m.record_date  AS src_maint_date,   m.item  AS src_maint_item,
+       m.odometer     AS src_maint_odometer
 FROM component_records c
 LEFT JOIN repair_records r      ON r.id = c.repair_id
 LEFT JOIN maintenance_records m ON m.id = c.maintenance_id
@@ -42,17 +44,23 @@ def _row_to_dict(row: sqlite3.Row) -> dict:
     d = dict(row)
     src = []
     if d["repair_id"]:
+        odo = d.pop("src_repair_odometer")
         src.append({"kind": "repair",
                     "date": str(d.pop("src_repair_date")),
-                    "item": d.pop("src_repair_item")})
+                    "item": d.pop("src_repair_item"),
+                    "odometer": odo})  # 来源记录里程回显，不重复存储
     else:
         d.pop("src_repair_date"); d.pop("src_repair_item")
+        d.pop("src_repair_odometer")
     if d["maintenance_id"]:
+        odo = d.pop("src_maint_odometer")
         src.append({"kind": "maintenance",
                     "date": str(d.pop("src_maint_date")),
-                    "item": d.pop("src_maint_item")})
+                    "item": d.pop("src_maint_item"),
+                    "odometer": odo})
     else:
         d.pop("src_maint_date"); d.pop("src_maint_item")
+        d.pop("src_maint_odometer")
     d["sources"] = src
     return d
 

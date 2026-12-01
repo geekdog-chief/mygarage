@@ -65,7 +65,7 @@ class ComponentTests(unittest.TestCase):
         self.assertEqual(rec["unit_price_cents"], 29900)
         self.assertEqual(rec["sources"],
                          [{"kind": "repair", "date": date.today().isoformat(),
-                           "item": "更换刹车片"}])
+                           "item": "更换刹车片", "odometer": None}])
 
     def test_via_maintenance(self):
         mid = self._maint()

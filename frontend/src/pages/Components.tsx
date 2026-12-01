@@ -31,8 +31,9 @@ export default function Components() {
   const [sourceKind, setSourceKind] = useState<'repair' | 'maintenance'>('repair')
   const [sourceId, setSourceId] = useState('')
   const [error, setError] = useState('')
-  const vidRef = useRef(vid)
-  useEffect(() => { vidRef.current = vid }, [vid])
+  // 竞态防护：递增 generation token。切车即递增；异步完成时 token 不匹配
+  // 则丢弃结果——可防 A→B→A 切换后旧请求被误认为有效（vidRef 比较做不到）。
+  const genRef = useRef(0)
 
   useEffect(() => {
     vehicleApi.list().then((list) => {
@@ -43,18 +44,18 @@ export default function Components() {
 
   useEffect(() => {
     if (!vid) return
-    let cancelled = false
+    const g = genRef.current
     Promise.all([
       componentsApi.list(vid),
       repairsApi.list(vid),
       maintenanceApi.list(vid),
     ]).then(([c, r, m]) => {
-      if (cancelled) return
+      if (g !== genRef.current) return
       setComps(c); setRepairs(r); setMaints(m)
-      if (sourceKind === 'repair' && r.length) setSourceId(r[0].id)
-      if (sourceKind === 'maintenance' && m.length) setSourceId(m[0].id)
-    }).catch(() => { if (!cancelled) setError(t('error.network')) })
-    return () => { cancelled = true }
+      // 新车辆来源加载完成后再设默认来源；无来源记录则保持为空
+      const list = sourceKind === 'repair' ? r : m
+      setSourceId(list.length ? list[0].id : '')
+    }).catch(() => { if (g === genRef.current) setError(t('error.network')) })
   }, [vid, t])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const sources = sourceKind === 'repair'
@@ -69,7 +70,7 @@ export default function Components() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!vid) return
-    const submitVid = vid
+    const g = genRef.current
     let unitPriceCents: number | null = null
     if (price.trim() !== '') {
       const yuan = Number(price)
@@ -86,12 +87,16 @@ export default function Components() {
         repair_id: sourceKind === 'repair' ? sourceId : null,
         maintenance_id: sourceKind === 'maintenance' ? sourceId : null,
       })
-      if (vidRef.current !== submitVid) return
+      if (g !== genRef.current) return
       notify('ok', t('notify.saved'))
       resetForm()
-      componentsApi.list(vid).then(setComps).catch(() => {})
+      setSourceId('')
+      const g2 = genRef.current
+      componentsApi.list(vid).then((list) => {
+        if (g2 === genRef.current) setComps(list)
+      }).catch(() => {})
     } catch (err) {
-      if (vidRef.current !== submitVid) return
+      if (g !== genRef.current) return
       notify('err', err instanceof ApiError ? err.code : t('error.network'))
     }
   }
@@ -101,7 +106,12 @@ export default function Components() {
       <h1>{t('components.title')}</h1>
       <div className="card">
         <label>{t('vehicles.title')}
-          <select value={vid} onChange={(e) => { setVid(e.target.value); resetForm() }}>
+          <select value={vid} onChange={(e) => {
+            genRef.current += 1
+            setVid(e.target.value)
+            resetForm()
+            setSourceId('')  // P2-3：旧车来源 ID 不留入新车表单
+          }}>
             {vehicles.map((v) => <option key={v.id} value={v.id}>{v.brand} {v.model}</option>)}
           </select>
         </label>
@@ -170,7 +180,8 @@ export default function Components() {
                 <tr>
                   <th>{t('components.name')}</th><th>{t('components.brand')}</th>
                   <th>{t('components.model')}</th><th>{t('components.position')}</th>
-                  <th>{t('components.price')}</th><th>{t('components.source')}</th>
+                  <th>{t('components.price')}</th><th>{t('components.channel')}</th>
+                  <th>{t('components.warranty')}</th><th>{t('components.source')}</th>
                   <th>{t('common.notes')}</th>
                 </tr>
               </thead>
@@ -182,8 +193,14 @@ export default function Components() {
                     <td>{c.model ?? ''}</td>
                     <td>{c.part_position ?? ''}</td>
                     <td>{fmtAmount(c.unit_price_cents)}</td>
+                    <td>{c.purchase_channel ?? ''}</td>
+                    <td>{c.warranty ?? ''}</td>
                     <td>{c.sources.map((s) => (
-                      <div key={s.kind}>{s.date} · {s.item}</div>
+                      <div key={s.kind}>
+                        {s.date} · {s.item}
+                        {s.odometer !== null && s.odometer !== undefined
+                          ? ` · ${s.odometer.toLocaleString()} km` : ''}
+                      </div>
                     ))}</td>
                     <td>{c.notes ?? ''}</td>
                   </tr>

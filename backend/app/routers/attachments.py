@@ -160,8 +160,13 @@ def delete_attachment(attachment_id: str, request: Request,
             status_code=409,
             detail={"code": "attachment_in_use", "fields": refs},
         )
-    # 顺序：先删库记录，再删物理文件。引用已排除，DELETE 不会因外键失败。
+    # 顺序：库记录删除并显式提交成功后，再删物理文件。
+    # 文件删除失败仅留孤儿文件；库已删记录，无"DB 引用文件已消失"。
     conn.execute("DELETE FROM attachments WHERE id = ?", (attachment_id,))
+    conn.commit()
     target = request.app.state.paths["attachments"] / row["category"] / row["stored_name"]
     if target.exists():
-        target.unlink()
+        try:
+            target.unlink()
+        except OSError:
+            pass

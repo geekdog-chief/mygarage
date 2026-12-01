@@ -266,6 +266,7 @@ export interface ComponentSource {
   kind: 'repair' | 'maintenance'
   date: string
   item: string
+  odometer: number | null
 }
 
 export interface ComponentRecord {

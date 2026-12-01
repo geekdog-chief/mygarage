@@ -226,7 +226,9 @@ def delete_vehicle(
             if row is not None:
                 conn.execute("DELETE FROM attachments WHERE id = ?", (aid,))
                 orphan_files.append(row)
-    # 物理文件在库删除之后清理；失败仅留孤儿文件，不影响数据一致性
+    # 事务先显式提交；提交成功后再清理物理文件。
+    # 文件删除失败仅留孤儿文件；库记录已删，无"DB 引用文件已消失"。
+    conn.commit()
     for row in orphan_files:
         f = (request.app.state.paths["attachments"]
              / row["category"] / row["stored_name"])
