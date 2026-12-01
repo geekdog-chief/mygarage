@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  ApiError, maintenanceApi, vehicleApi, type MaintenanceRecord, type Vehicle,
+  ApiError, attachmentApi, maintenanceApi, readFileAsBase64, vehicleApi,
+  type MaintenanceRecord, type Vehicle,
 } from '../api'
 import { useI18n } from '../i18n'
 import { useAuth } from '../Layout'
@@ -17,11 +18,14 @@ export default function Maintenance() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [vid, setVid] = useState('')
   const [records, setRecords] = useState<MaintenanceRecord[]>([])
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const today = new Date().toISOString().slice(0, 10)
+  const [date, setDate] = useState(today)
   const [odo, setOdo] = useState('')
   const [item, setItem] = useState('')
   const [amount, setAmount] = useState('') // 元，提交时转分
   const [notes, setNotes] = useState('')
+  const [attachmentId, setAttachmentId] = useState<string | null>(null)
+  const [attachmentName, setAttachmentName] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -63,9 +67,11 @@ export default function Maintenance() {
       await maintenanceApi.create(vid, {
         record_date: date, odometer, item: item.trim(),
         amount_cents: amountCents, notes: notes.trim() || null,
+        attachment_id: attachmentId,
       })
       notify('ok', t('notify.saved'))
       setOdo(''); setItem(''); setAmount(''); setNotes('')
+      setAttachmentId(null); setAttachmentName('')
       load()
     } catch (err) {
       notify('err', err instanceof ApiError
@@ -79,7 +85,7 @@ export default function Maintenance() {
       <h1>{t('maintenance.title')}</h1>
       <div className="card">
         <label>{t('vehicles.title')}
-          <select value={vid} onChange={(e) => setVid(e.target.value)}>
+          <select value={vid} onChange={(e) => { setVid(e.target.value); setAttachmentId(null); setAttachmentName('') }}>
             {vehicles.map((v) => <option key={v.id} value={v.id}>{v.brand} {v.model}</option>)}
           </select>
         </label>
@@ -88,7 +94,7 @@ export default function Maintenance() {
       {canEdit && (
         <form className="card form-grid edit-only" onSubmit={submit}>
           <label>{t('maintenance.recordDate')}
-            <input type="date" value={date} max={date} onChange={(e) => setDate(e.target.value)} />
+            <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
           </label>
           <label>{t('maintenance.item')}
             <input value={item} onChange={(e) => setItem(e.target.value)} required />
@@ -105,6 +111,23 @@ export default function Maintenance() {
           <label>{t('common.notes')}
             <input value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
+          <label>{t('maintenance.receipt')}
+            <input type="file" onChange={async (e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              try {
+                const b64 = await readFileAsBase64(f)
+                const att = await attachmentApi.upload(f.name, 'maintenance', f.type || null, b64)
+                setAttachmentId(att.id); setAttachmentName(f.name)
+              } catch {
+                notify('err', t('error.network'))
+              }
+            }} />
+          </label>
+          {attachmentName && (
+            <span className="hint">{t('maintenance.receiptAttached')}: {attachmentName}</span>
+          )}
           <div className="wide form-actions">
             <button className="primary" type="submit">{t('maintenance.add')}</button>
             <span className="hint">{t('maintenance.appendOnly')}</span>

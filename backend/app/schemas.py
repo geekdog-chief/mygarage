@@ -101,6 +101,14 @@ class MaintenanceRecordIn(BaseModel):
     record_date: date
     odometer: Optional[int] = Field(default=None, ge=0)
     item: str = Field(min_length=1, max_length=200)
+
+    @field_validator("item")
+    @classmethod
+    def _item_not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("blank_item")
+        return v
     amount_cents: Optional[int] = Field(default=None, ge=0)
     attachment_id: Optional[str] = None
     notes: Optional[str] = Field(default=None, max_length=500)

@@ -146,5 +146,7 @@
   "maintenance.amount": "Cost (CNY)",
   "maintenance.add": "Add Record",
   "maintenance.appendOnly": "History is append-only: no edit or delete. If wrong, add a correcting record with a note.",
-  "common.optional": "optional"
+  "common.optional": "optional",
+  "maintenance.receipt": "Voucher attachment",
+  "maintenance.receiptAttached": "Attachment selected"
 }

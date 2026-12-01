@@ -146,5 +146,7 @@
   "maintenance.amount": "费用 (元)",
   "maintenance.add": "添加记录",
   "maintenance.appendOnly": "保养历史为追加式记录，不可修改或删除；录错请补录一条正确记录并在备注注明。",
-  "common.optional": "可选"
+  "common.optional": "可选",
+  "maintenance.receipt": "凭证/单据附件",
+  "maintenance.receiptAttached": "已选附件"
 }

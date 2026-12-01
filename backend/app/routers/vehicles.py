@@ -164,6 +164,7 @@ def set_status(
 @router.delete("/{vehicle_id}", status_code=204)
 def delete_vehicle(
     vehicle_id: str,
+    request: Request,
     confirm: bool = Query(default=False),
     _w=Depends(require_write),
     conn: sqlite3.Connection = Depends(get_db),
@@ -175,4 +176,51 @@ def delete_vehicle(
             detail={"code": "confirm_required",
                     "message": "permanent delete requires confirm=true"},
         )
+    # 统一约束（审计整改）：新业务模块（故障/维修/零部件/能源/保险/年检/事故）落地时，
+    # 必须加入 BUSINESS_TABLES 及附件引用检查，否则彻底删除会因外键失败。
+    BUSINESS_TABLES = ["vehicle_odometer_logs", "maintenance_records"]
+    ATTACHMENT_REFS = [
+        ("vehicles", "photo_attachment_id"),
+        ("vehicle_odometer_logs", "attachment_id"),
+        ("maintenance_records", "attachment_id"),
+    ]
+    vehicle = conn.execute(
+        "SELECT photo_attachment_id FROM vehicles WHERE id = ?", (vehicle_id,)
+    ).fetchone()
+    attached = set()
+    if vehicle["photo_attachment_id"]:
+        attached.add(vehicle["photo_attachment_id"])
+    for t in BUSINESS_TABLES:
+        rows = conn.execute(
+            f"SELECT attachment_id FROM {t} WHERE vehicle_id = ? "
+            "AND attachment_id IS NOT NULL", (vehicle_id,),
+        ).fetchall()
+        attached.update(r["attachment_id"] for r in rows)
+    # 同一事务：先业务行、后车辆行、再清孤儿附件记录；异常整体回滚
+    for t in BUSINESS_TABLES:
+        conn.execute(f"DELETE FROM {t} WHERE vehicle_id = ?", (vehicle_id,))
     conn.execute("DELETE FROM vehicles WHERE id = ?", (vehicle_id,))
+    orphan_files = []
+    for aid in attached:
+        ref_count = sum(
+            conn.execute(
+                f"SELECT COUNT(*) AS c FROM {tbl} WHERE {col} = ?", (aid,)
+            ).fetchone()["c"]
+            for tbl, col in ATTACHMENT_REFS
+        )
+        if ref_count == 0:  # 专属附件才删；被其他记录共享的保留
+            row = conn.execute(
+                "SELECT category, stored_name FROM attachments WHERE id = ?", (aid,)
+            ).fetchone()
+            if row is not None:
+                conn.execute("DELETE FROM attachments WHERE id = ?", (aid,))
+                orphan_files.append(row)
+    # 物理文件在库删除之后清理；失败仅留孤儿文件，不影响数据一致性
+    for row in orphan_files:
+        f = (request.app.state.paths["attachments"]
+             / row["category"] / row["stored_name"])
+        if f.exists():
+            try:
+                f.unlink()
+            except OSError:
+                pass

@@ -24,7 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import config  # noqa: E402
+from app import config
+from app.migrations import MIGRATIONS  # noqa: E402
 from app.main import create_app  # noqa: E402
 
 
@@ -61,7 +62,7 @@ class SystemTests(ApiTestBase):
         conn = sqlite3.connect(str(config.db_file(self.paths)))
         try:
             versions = [r[0] for r in conn.execute("SELECT version FROM schema_migrations")]
-            self.assertEqual(versions, [1, 2, 3, 4])
+            self.assertEqual(versions, [v for v, _ in MIGRATIONS])
         finally:
             conn.close()
 

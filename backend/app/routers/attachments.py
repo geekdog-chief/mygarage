@@ -139,17 +139,27 @@ def delete_attachment(attachment_id: str, request: Request,
                       _w=Depends(require_write),
                       conn: sqlite3.Connection = Depends(get_db)):
     row = _get_row_or_404(conn, attachment_id)
-    # P0 守卫：被车辆照片引用时禁止删除，保证库记录与实际文件一致
-    ref = conn.execute(
-        "SELECT id FROM vehicles WHERE photo_attachment_id = ?", (attachment_id,)
-    ).fetchone()
-    if ref is not None:
+    # 引用守卫：被任何业务记录引用时禁止删除，保证库记录与实际文件一致。
+    # 统一约束：新业务模块（故障/维修/零部件/能源/保险/年检/事故）落地时必须加入此清单。
+    REF_CHECKS = [
+        ("vehicles", "photo_attachment_id"),
+        ("vehicle_odometer_logs", "attachment_id"),
+        ("maintenance_records", "attachment_id"),
+    ]
+    refs = {}
+    for table, col in REF_CHECKS:
+        hits = conn.execute(
+            f"SELECT id FROM {table} WHERE {col} = ?", (attachment_id,)
+        ).fetchall()
+        if hits:
+            refs[table] = [h["id"] for h in hits]
+    if refs:
         raise HTTPException(
             status_code=409,
-            detail={"code": "attachment_in_use",
-                    "fields": {"vehicles": ref["id"]}},
+            detail={"code": "attachment_in_use", "fields": refs},
         )
+    # 顺序：先删库记录，再删物理文件。引用已排除，DELETE 不会因外键失败。
+    conn.execute("DELETE FROM attachments WHERE id = ?", (attachment_id,))
     target = request.app.state.paths["attachments"] / row["category"] / row["stored_name"]
     if target.exists():
         target.unlink()
-    conn.execute("DELETE FROM attachments WHERE id = ?", (attachment_id,))

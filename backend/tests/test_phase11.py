@@ -18,7 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import config  # noqa: E402
+from app import config
+from app.migrations import MIGRATIONS  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.db import connect  # noqa: E402
 from app import migrations  # noqa: E402
@@ -142,7 +143,7 @@ class PurchaseCostTests(Base):
             self.assertIsNone(data[f])
         versions = [row[0] for row in connect(config.db_file(up_paths)).execute(
             "SELECT version FROM schema_migrations")]
-        self.assertEqual(sorted(versions), [1, 2, 3, 4])
+        self.assertEqual(sorted(versions), sorted(v for v, _ in MIGRATIONS))
 
 
 class AuthTests(Base):
