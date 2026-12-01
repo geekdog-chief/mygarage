@@ -18,6 +18,9 @@ DEFAULTS = {
     "insurance_reminder_days": "30",
     "inspection_reminder_days": "30",
     "fault_reminder_days": "30",
+    "ai_provider": "ollama",
+    "ai_base_url": "http://127.0.0.1:11434",
+    "ai_model": "gemma4:latest",
 }
 
 

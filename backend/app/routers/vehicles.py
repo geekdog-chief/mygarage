@@ -194,6 +194,7 @@ def delete_vehicle(
         ("insurance_records", "attachment_id"),
         ("inspection_records", "attachment_id"),
         ("accident_records", "attachment_id"),
+        ("ai_imports", "attachment_id"),
     ]
     vehicle = conn.execute(
         "SELECT photo_attachment_id FROM vehicles WHERE id = ?", (vehicle_id,)

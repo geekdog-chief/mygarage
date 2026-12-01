@@ -347,3 +347,19 @@ CREATE TABLE IF NOT EXISTS reminders (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_reminders_open
   ON reminders(source_type, source_id) WHERE status != 'done';
 """))
+
+MIGRATIONS.append((16, """
+CREATE TABLE IF NOT EXISTS ai_imports (
+  id TEXT PRIMARY KEY,
+  doc_type TEXT NOT NULL,
+  attachment_id TEXT NOT NULL REFERENCES attachments(id),
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','confirmed','cancelled','failed')),
+  raw_json TEXT,
+  candidates_json TEXT,
+  error TEXT,
+  created_at TEXT NOT NULL,
+  resolved_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ai_imports_attachment ON ai_imports(attachment_id);
+"""))

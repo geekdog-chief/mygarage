@@ -366,3 +366,36 @@ class ReminderPatchIn(BaseModel):
         if self.status != "snoozed" and self.snooze_until is not None:
             raise ValueError("snooze_date_only_for_snooze")
         return self
+
+
+class AiRecognizeIn(BaseModel):
+    """AI 识别请求：单图。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    attachment_id: str = Field(min_length=1)
+    doc_type: str = Field(min_length=1, max_length=40)
+
+
+class AiBatchIn(BaseModel):
+    """批量识别：多图独立、失败互不影响（spec 十六章）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    attachment_ids: list[str] = Field(min_length=1, max_length=20)
+    doc_type: str = Field(min_length=1, max_length=40)
+
+    @field_validator("attachment_ids")
+    @classmethod
+    def _no_dupes(cls, v: list[str]) -> list[str]:
+        if len(set(v)) != len(v):
+            raise ValueError("duplicate_ids")
+        return v
+
+
+class AiResolveIn(BaseModel):
+    """确认/取消导入。确认后由用户经业务端点写入，本端点只改状态。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["confirmed", "cancelled"]
