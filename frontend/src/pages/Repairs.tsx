@@ -38,8 +38,9 @@ export default function Repairs() {
   const [attachmentId, setAttachmentId] = useState<string | null>(null)
   const [attachmentName, setAttachmentName] = useState('')
   const [error, setError] = useState('')
-  const vidRef = useRef(vid)
-  useEffect(() => { vidRef.current = vid }, [vid])
+  // 竞态防护：递增 generation token。A→B→A 场景下 vid 会回到旧值，
+  // 仅靠车辆 ID 判断会失效；token 单调递增可确保旧请求必然失效。
+  const genRef = useRef(0)
 
   useEffect(() => {
     vehicleApi.list().then((list) => {
@@ -52,19 +53,23 @@ export default function Repairs() {
   // 避免旧车辆数据覆盖新车辆。
   useEffect(() => {
     if (!vid) return
-    let cancelled = false
+    const g = genRef.current
     repairsApi.list(vid).then((r) => {
-      if (!cancelled) setRepairs(r)
-    }).catch(() => { if (!cancelled) setError(t('error.network')) })
+      if (g === genRef.current) setRepairs(r)
+    }).catch(() => { if (g === genRef.current) setError(t('error.network')) })
     faultsApi.list(vid).then((f) => {
-      if (!cancelled) setFaults(f)
+      if (g === genRef.current) setFaults(f)
     }).catch(() => {})
-    return () => { cancelled = true }
   }, [vid, t])
 
   const load = useCallback(() => {
-    repairsApi.list(vid).then(setRepairs).catch(() => setError(t('error.network')))
-    faultsApi.list(vid).then(setFaults).catch(() => {})
+    const g = genRef.current
+    repairsApi.list(vid).then((r) => {
+      if (g === genRef.current) setRepairs(r)
+    }).catch(() => { if (g === genRef.current) setError(t('error.network')) })
+    faultsApi.list(vid).then((f) => {
+      if (g === genRef.current) setFaults(f)
+    }).catch(() => {})
   }, [vid, t])
 
   const toggleFault = (fid: string) => {
@@ -85,7 +90,7 @@ export default function Repairs() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!vid) return
-    const submitVid = vid  // 竞态标记：仅当车未切走才刷新与重置
+    const g = genRef.current  // 竞态标记：仅当无切换发生才刷新与重置
     let odometer: number | null = null
     if (odo.trim() !== '') {
       const v = Number(odo)
@@ -105,12 +110,12 @@ export default function Repairs() {
         resolved, recurred, fault_ids: [...selFaults],
         notes: notes.trim() || null, attachment_id: attachmentId,
       })
-      if (vidRef.current !== submitVid) return  // 提交期间已切车：不刷新不重置
+      if (g !== genRef.current) return  // 提交期间已切车：不刷新不重置
       notify('ok', t('notify.saved'))
       resetForm()
       load()
     } catch (err) {
-      if (vidRef.current !== submitVid) return
+      if (g !== genRef.current) return  // 切车后不显示旧车错误提示
       notify('err', err instanceof ApiError ? err.code : t('error.network'))
     }
   }
@@ -121,6 +126,7 @@ export default function Repairs() {
       <div className="card">
         <label>{t('vehicles.title')}
           <select value={vid} onChange={(e) => {
+            genRef.current += 1
             setVid(e.target.value); resetForm()
           }}>
             {vehicles.map((v) => <option key={v.id} value={v.id}>{v.brand} {v.model}</option>)}
@@ -160,13 +166,19 @@ export default function Repairs() {
               const f = e.target.files?.[0]
               e.target.value = ''
               if (!f) return
-              const uploadVid = vidRef.current  // 竞态标记
-            try {
+              const g = genRef.current
+              try {
                 const b64 = await readFileAsBase64(f)
                 const att = await attachmentApi.upload(f.name, 'repairs', f.type || null, b64)
-                if (vidRef.current !== uploadVid) return  // 上传期间已切车：丢弃结果
+                if (g !== genRef.current) {
+                  // 上传期间已切车：附件成孤儿，尝试清理（后端引用守卫兜底）
+                  attachmentApi.remove(att.id).catch(() => {})
+                  return
+                }
                 setAttachmentId(att.id); setAttachmentName(f.name)
-              } catch { notify('err', t('error.network')) }
+              } catch {
+                if (g === genRef.current) notify('err', t('error.network'))
+              }
             }} />
           </label>
           {attachmentName && <span className="hint">{t('repairs.attached')}: {attachmentName}</span>}

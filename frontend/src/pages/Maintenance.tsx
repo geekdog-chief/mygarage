@@ -18,7 +18,9 @@ export default function Maintenance() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [vid, setVid] = useState('')
   const [records, setRecords] = useState<MaintenanceRecord[]>([])
-  const today = new Date().toISOString().slice(0, 10)
+  const n0 = new Date()
+  const p0 = (x: number) => String(x).padStart(2, '0')
+  const today = `${n0.getFullYear()}-${p0(n0.getMonth() + 1)}-${p0(n0.getDate())}`
   const [date, setDate] = useState(today)
   const [odo, setOdo] = useState('')
   const [item, setItem] = useState('')

@@ -114,7 +114,11 @@ export default function Inspection() {
               try {
                 const b64 = await readFileAsBase64(f)
                 const att = await attachmentApi.upload(f.name, 'inspection', f.type || null, b64)
-                if (genRef.current !== uploadGen) return
+                if (genRef.current !== uploadGen) {
+                  // 上传期间已切车：附件成孤儿，尝试清理（后端引用守卫兜底）
+                  attachmentApi.remove(att.id).catch(() => {})
+                  return
+                }
                 setAttachmentId(att.id); setAttachmentName(f.name)
               } catch {
                 if (genRef.current === uploadGen) notify('err', t('error.network'))
@@ -155,7 +159,13 @@ export default function Inspection() {
                       <td>{d === null ? '' : d < 0
                         ? `${t('inspection.expired')} ${-d}`
                         : `${d} ${t('inspection.days')}`}</td>
-                      <td>{r.notes ?? ''}</td>
+                      <td>
+                        {r.attachment_id && (
+                          <a href={attachmentApi.previewUrl(r.attachment_id)}
+                            target="_blank" rel="noreferrer">{t('inspection.viewDoc')}</a>
+                        )}
+                        {r.notes ?? ''}
+                      </td>
                     </tr>
                   )
                 })}

@@ -53,13 +53,19 @@ def create_insurance(vehicle_id: str, body: InsuranceRecordIn, request: Request,
     _get_vehicle_or_404(conn, vehicle_id)
     if body.attachment_id is not None:
         row = conn.execute(
-            "SELECT id FROM attachments WHERE id = ?", (body.attachment_id,)
+            "SELECT id, category FROM attachments WHERE id = ?", (body.attachment_id,)
         ).fetchone()
         if row is None:
             raise HTTPException(
                 status_code=422,
                 detail={"code": "validation_error",
                         "fields": {"attachment_id": "not_found"}},
+            )
+        if row["category"] != "insurance":
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "validation_error",
+                        "fields": {"attachment_id": "category_must_be_insurance"}},
             )
     iid = str(uuid.uuid4())
     conn.execute(

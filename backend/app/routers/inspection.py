@@ -66,13 +66,19 @@ def create_inspection(vehicle_id: str, body: InspectionRecordIn, request: Reques
         )
     if body.attachment_id is not None:
         row = conn.execute(
-            "SELECT id FROM attachments WHERE id = ?", (body.attachment_id,)
+            "SELECT id, category FROM attachments WHERE id = ?", (body.attachment_id,)
         ).fetchone()
         if row is None:
             raise HTTPException(
                 status_code=422,
                 detail={"code": "validation_error",
                         "fields": {"attachment_id": "not_found"}},
+            )
+        if row["category"] != "inspection":
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "validation_error",
+                        "fields": {"attachment_id": "category_must_be_inspection"}},
             )
     iid = str(uuid.uuid4())
     conn.execute(

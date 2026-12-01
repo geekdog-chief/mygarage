@@ -5,7 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 TMP = tempfile.TemporaryDirectory()
@@ -124,6 +124,114 @@ class InsuranceTests(unittest.TestCase):
         self._add(attachment_id=att["id"])
         r = self.client.delete(f"/api/vehicles/{self.vid}?confirm=true")
         self.assertEqual(r.status_code, 204, r.text)
+        self.assertEqual(
+            self.client.get(f"/api/attachments/{att['id']}").status_code, 404)
+        self.assertEqual(
+            self.client.get(f"/api/attachments/{att['id']}/file").status_code, 404)
+
+class ConsolidatedFixTests(unittest.TestCase):
+    """2026-12-01 阶段性集中整改回归测试。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.paths = config.ensure_layout(Path(TMP.name))
+        cls.client = TestClient(create_app(cls.paths))
+
+    def setUp(self):
+        self.vid = self.client.post("/api/vehicles", json={
+            "brand": "B", "model": "M", "power_type": "phev"}).json()["id"]
+
+    @classmethod
+    def tearDownClass(cls):
+        TMP.cleanup()
+
+    def _upload(self, name, category):
+        r = self.client.post("/api/attachments", json={
+            "filename": name, "category": category, "content_base64": "aGVsbG8="})
+        return r.json()
+
+    # 1. 删 A 车不得删 B 车共享附件（insurance 表入 ATTACHMENT_REFS 的验证）
+    def test_delete_vehicle_keeps_insurance_shared_attachment(self):
+        att = self._upload("s.png", "insurance")
+        today = date.today().isoformat()
+        end = (date.today() + timedelta(days=365)).isoformat()
+        # A 车保险引用
+        self.client.post(f"/api/vehicles/{self.vid}/insurance", json={
+            "company": "P", "coverage": "C",
+            "start_date": today, "end_date": end, "attachment_id": att["id"]})
+        # B 车保险引用同一附件
+        other = self.client.post("/api/vehicles", json={
+            "brand": "O", "model": "M", "power_type": "ev"}).json()["id"]
+        self.client.post(f"/api/vehicles/{other}/insurance", json={
+            "company": "Q", "coverage": "D",
+            "start_date": today, "end_date": end, "attachment_id": att["id"]})
+        r = self.client.delete(f"/api/vehicles/{self.vid}?confirm=true")
+        self.assertEqual(r.status_code, 204, r.text)
+        self.assertEqual(
+            self.client.get(f"/api/attachments/{att['id']}").status_code, 200)
+        self.assertEqual(
+            self.client.get(f"/api/attachments/{att['id']}/file").status_code, 200)
+
+    # 2. 删 A 车后无其他引用的附件正常清理（inspection 侧）
+    def test_delete_vehicle_cleans_unshared_inspection_attachment(self):
+        att = self._upload("u.png", "inspection")
+        today = date.today().isoformat()
+        self.client.post(f"/api/vehicles/{self.vid}/inspections", json={
+            "inspect_date": today, "result": "pass", "attachment_id": att["id"]})
+        r = self.client.delete(f"/api/vehicles/{self.vid}?confirm=true")
+        self.assertEqual(r.status_code, 204, r.text)
+        self.assertEqual(
+            self.client.get(f"/api/attachments/{att['id']}").status_code, 404)
+        self.assertEqual(
+            self.client.get(f"/api/attachments/{att['id']}/file").status_code, 404)
+
+    # 4/5. 类别校验
+    def test_insurance_rejects_non_insurance_category(self):
+        att = self._upload("w.png", "maintenance")
+        today = date.today().isoformat()
+        r = self.client.post(f"/api/vehicles/{self.vid}/insurance", json={
+            "company": "P", "coverage": "C", "start_date": today,
+            "end_date": today, "attachment_id": att["id"]})
+        self.assertEqual(r.status_code, 422)
+
+    def test_inspection_rejects_non_inspection_category(self):
+        att = self._upload("w.png", "insurance")
+        today = date.today().isoformat()
+        r = self.client.post(f"/api/vehicles/{self.vid}/inspections", json={
+            "inspect_date": today, "result": "pass", "attachment_id": att["id"]})
+        self.assertEqual(r.status_code, 422)
+
+    # 8. 能源类型与动力类型校验
+    def test_ev_cannot_use_fuel(self):
+        ev = self.client.post("/api/vehicles", json={
+            "brand": "E", "model": "V", "power_type": "ev"}).json()["id"]
+        t = datetime.now().isoformat(timespec="seconds")
+        r = self.client.post(f"/api/vehicles/{ev}/energy", json={
+            "energy_time": t, "energy_type": "fuel"})
+        self.assertEqual(r.status_code, 422)
+
+    def test_ice_cannot_use_charging(self):
+        ice = self.client.post("/api/vehicles", json={
+            "brand": "G", "model": "S", "power_type": "gasoline"}).json()["id"]
+        t = datetime.now().isoformat(timespec="seconds")
+        r = self.client.post(f"/api/vehicles/{ice}/energy", json={
+            "energy_time": t, "energy_type": "charging"})
+        self.assertEqual(r.status_code, 422)
+
+    def test_phev_allows_both(self):
+        t = datetime.now().isoformat(timespec="seconds")
+        r1 = self.client.post(f"/api/vehicles/{self.vid}/energy", json={
+            "energy_time": t, "energy_type": "fuel", "amount_cents": 30000})
+        r2 = self.client.post(f"/api/vehicles/{self.vid}/energy", json={
+            "energy_time": t, "energy_type": "charging", "amount_cents": 2000})
+        self.assertEqual(r1.status_code, 201)
+        self.assertEqual(r2.status_code, 201)
+
+    # 3. 附件删除失败不留 DB 引用文件消失的窗口（删除后双消失的回归）
+    def test_attachment_delete_removes_record_and_file(self):
+        att = self._upload("d.png", "miscellaneous")
+        r = self.client.delete(f"/api/attachments/{att['id']}")
+        self.assertEqual(r.status_code, 204)
         self.assertEqual(
             self.client.get(f"/api/attachments/{att['id']}").status_code, 404)
         self.assertEqual(

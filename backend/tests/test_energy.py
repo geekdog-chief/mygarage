@@ -27,8 +27,9 @@ class EnergyTests(unittest.TestCase):
         cls.client = TestClient(create_app(cls.paths))
 
     def setUp(self):
+        # phev：燃油与充电记录均合法（动力匹配校验的双兼容车型）
         self.vid = self.client.post("/api/vehicles", json={
-            "brand": "B", "model": "M", "power_type": "ev"}).json()["id"]
+            "brand": "B", "model": "M", "power_type": "phev"}).json()["id"]
 
     @classmethod
     def tearDownClass(cls):

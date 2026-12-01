@@ -250,5 +250,7 @@
   "inspection.daysLeft": "距到期",
   "inspection.days": "天",
   "inspection.expired": "已过期",
-  "inspection.add": "添加年检"
+  "inspection.add": "添加年检",
+  "insurance.viewDoc": "查看保单",
+  "inspection.viewDoc": "查看材料"
 }

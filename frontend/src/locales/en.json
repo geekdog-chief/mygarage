@@ -250,5 +250,7 @@
   "inspection.daysLeft": "Days Left",
   "inspection.days": "days",
   "inspection.expired": "Expired",
-  "inspection.add": "Add Inspection"
+  "inspection.add": "Add Inspection",
+  "insurance.viewDoc": "View Policy",
+  "inspection.viewDoc": "View Document"
 }
