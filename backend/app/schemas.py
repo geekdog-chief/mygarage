@@ -398,7 +398,8 @@ class AiResolveIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    action: Literal["confirmed", "cancelled"]
+    action: Literal["cancelled"]  # 审计整改：confirmed 唯一入口为 /commit，
+                                  # resolve 只能取消，杜绝绕过事务机制的空确认
 
 
 class AiCommitIn(BaseModel):

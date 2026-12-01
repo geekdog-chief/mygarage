@@ -5,7 +5,7 @@ import { useAuth } from '../Layout'
 import { notify } from '../notify'
 
 // ---- 字段编辑器配置（与后端 ai.DOC_TYPES / ai_write 对齐）----
-type FieldKind = 'date' | 'datetime' | 'text' | 'number' | 'amount' | 'select'
+type FieldKind = 'date' | 'datetime' | 'text' | 'number' | 'amount' | 'select' | 'info'
 interface FieldDef { key: string; kind: FieldKind; required?: boolean }
 
 const FIELDS: Record<string, FieldDef[]> = {
@@ -50,7 +50,9 @@ const FIELDS: Record<string, FieldDef[]> = {
   purchase_invoice: [
     { key: 'purchase_date', kind: 'date' },
     { key: 'amount', kind: 'amount' },
-    { key: 'brand', kind: 'text' }, { key: 'model', kind: 'text' },
+    // 品牌/车型/VIN 仅供核对参考，不写入（购车成本只填日期与裸车价）
+    { key: 'brand', kind: 'info' }, { key: 'model', kind: 'info' },
+    { key: 'vin', kind: 'info' },
   ],
   component_package: [
     { key: 'name', kind: 'text', required: true },
@@ -317,7 +319,9 @@ export default function AiImport() {
                   <tr key={f.key}>
                     <th>{t(`ai.f.${f.key}`)}{f.required ? ' *' : ''}</th>
                     <td>
-                      {f.kind === 'select' ? (
+                      {f.kind === 'info' ? (
+                        <span className="muted">{(j.edits[f.key] ?? '') || t('common.notFilled')}</span>
+                      ) : f.kind === 'select' ? (
                         <select value={j.edits[f.key] ?? ''}
                           onChange={(ev) => editField(j.key, f.key, ev.target.value)}>
                           <option value="">—</option>

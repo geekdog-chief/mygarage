@@ -175,25 +175,29 @@ class AiTests(unittest.TestCase):
         a1 = self._upload("r1.png", content)
         with mock.patch.object(ai, "recognize", return_value={"raw": {"amount": 500}, "candidates": {"amount": 500}}):
             body = self._recognize(a1).json()
-        self.client.post(f"/api/ai/imports/{body['import_id']}/resolve",
-                         json={"action": "confirmed"})
+        self.client.post(f"/api/ai/imports/{body['import_id']}/commit", json={
+            "vehicle_id": self.vid,
+            "fields": {"energy_time": "2026-11-20 18:30", "amount_cents": 500}})
         a2 = self._upload("r2.png", content)
         with mock.patch.object(ai, "recognize", return_value={"raw": {"amount": 500}, "candidates": {"amount": 500}}):
             body2 = self._recognize(a2).json()
         self.assertTrue(body2["duplicate"])
 
-    def test_resolve_confirmed_then_locked(self):
+    def test_resolve_confirmed_rejected_audit(self):
+        """审计整改：resolve 不再接受 confirmed（唯一入口 /commit），堵绕过漏洞。"""
         aid = self._upload()
         with mock.patch.object(ai, "recognize", return_value={"raw": {"amount": 500}, "candidates": {"amount": 500}}):
             iid = self._recognize(aid).json()["import_id"]
         r = self.client.post(f"/api/ai/imports/{iid}/resolve",
                              json={"action": "confirmed"})
-        self.assertEqual(r.status_code, 200, r.text)
-        self.assertEqual(r.json()["status"], "confirmed")
-        self.assertIsNotNone(r.json()["resolved_at"])
+        self.assertEqual(r.status_code, 422)
+        # 取消仍然可用，取消后 commit 也封锁
         self.assertEqual(self.client.post(
             f"/api/ai/imports/{iid}/resolve",
-            json={"action": "cancelled"}).status_code, 422)
+            json={"action": "cancelled"}).status_code, 200)
+        r2 = self.client.post(f"/api/ai/imports/{iid}/commit", json={
+            "vehicle_id": self.vid, "fields": {"energy_time": "2026-11-20 18:30"}})
+        self.assertEqual(r2.status_code, 409)
 
     def test_resolve_cancel(self):
         aid = self._upload()
@@ -206,7 +210,7 @@ class AiTests(unittest.TestCase):
     def test_resolve_404(self):
         self.assertEqual(self.client.post(
             "/api/ai/imports/nope/resolve",
-            json={"action": "confirmed"}).status_code, 404)
+            json={"action": "cancelled"}).status_code, 404)
 
     def test_imports_list(self):
         aid = self._upload()
@@ -236,9 +240,9 @@ class AiTests(unittest.TestCase):
             self.client.get(f"/api/vehicles/{self.vid}/energy").json(), [])
         self.assertEqual(
             self.client.get(f"/api/vehicles/{self.vid}/maintenance").json(), [])
-        # 确认也只改导入状态，不写业务表
+        # 取消路径不写业务表（确认路径经 /commit 写业务表，由整改测试覆盖）
         lst = self.client.get("/api/ai/imports").json()
         self.client.post(f"/api/ai/imports/{lst[0]['id']}/resolve",
-                         json={"action": "confirmed"})
+                         json={"action": "cancelled"})
         self.assertEqual(
             self.client.get(f"/api/vehicles/{self.vid}/energy").json(), [])

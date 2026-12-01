@@ -119,7 +119,7 @@ def write_odometer(conn, vehicle_id: str, body: OdometerLogIn):
 
 def write_insurance(conn, vehicle_id: str, body: InsuranceRecordIn):
     _require_active_vehicle(conn, vehicle_id)
-    _no_future(body.start_date)
+    # 与 routers/insurance.py 对齐：允许预先购买未来生效的保单，不拒未来起保日
     if body.end_date < body.start_date:
         raise HTTPException(status_code=422, detail={
             "code": "validation_error",
