@@ -79,7 +79,7 @@ def list_attachments(
 @router.post("", status_code=201)
 def upload_attachment(body: AttachmentIn, request: Request,
                       _w=Depends(require_write),
-                      conn: sqlite3.Connection = Depends(get_db)):
+                      conn: sqlite3.Connection = Depends(get_db_w)):
     try:
         content = base64.b64decode(body.content_base64, validate=True)
     except (binascii.Error, ValueError):
@@ -144,7 +144,7 @@ def download_attachment(attachment_id: str, request: Request,
 @router.delete("/{attachment_id}", status_code=204)
 def delete_attachment(attachment_id: str, request: Request,
                       _w=Depends(require_write),
-                      conn: sqlite3.Connection = Depends(get_db)):
+                      conn: sqlite3.Connection = Depends(get_db_w)):
     row = _get_row_or_404(conn, attachment_id)
     # 引用守卫：被任何业务记录引用时禁止删除，保证库记录与实际文件一致。
     # 统一约束：新业务模块（故障/维修/零部件/能源/保险/年检/事故）落地时必须加入此清单。

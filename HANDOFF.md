@@ -40,6 +40,7 @@
   财务四条遗留全修：购车成本合计进 purchase 流水（创建时求和>0 记账、更新时差额补记独立 ref 防复用吞账——根因是 create_txn 的 (vehicles,vid) 复用逻辑）、summary 增加 incomplete 判定（缺购车流水车辆清单+未知成本计数）、手工流水白名单收窄 misc/other/other_income（自动类别 422）、/status 禁置 sold/scrapped（409 指向处置模块，4 处旧测试改走正式处置流程）；
   回归 262/262（新增 test_security_rectify.py 10 用例），tsc/build 通过，前端财务页 incomplete 警示条。
   三轮审计两条 P1 已修：恢复改整体原子切换（当前库+附件整体挪暂存位→备份整体就位→验证→清理，失败整体回滚，无库新附件旧中间态）；get_db/get_db_w 全路由逐端点核对清零错配（ai 写端点/附件上传标记写连接，imports/config/详情等 GET 全部只读）。回归 262/262。
+  Phase 7 数据安全整改已交付（12-01 深夜）：P1-1 恢复整体原子切换（当前库+附件整体挪暂存位→备份整体就位→附件数验证→清理，任一步失败整体回滚，无混合状态；三失败场景测试：附件切换失败回滚/中途崩溃回滚/count 不一致拒绝）；P1-2 全路由 dirty 审计清零（ai 写端点/附件上传删除标写连接，imports/config/详情/summary 等 GET 全只读；dirty 读写状态测试）；P2-1 财务完整性逐项判断（NULL/0/正数三态，全填 0 不再误报缺购车记录，四场景测试）。回归 270/270（新增 test_phase7.py 8 用例）。
   未解决问题：真实 gemma4 识别质量用户自验；PDF 多页支持待将来引入本地 PDF 渲染后再评估。
 - **Phase 6 备份恢复已交付（12-01，v18）**：app/backup.py（手动/自动/保护性三态；SQLite backup API 在线快照；zip 含库+全附件+manifest[版本兼容信息/逐文件 sha256/行数]；文件名微秒防同秒撞名；恢复五步验证：zip 完整→版本兼容→integrity_check→附件逐文件校验→通过才动手；恢复前自动保护性备份；全程 DB_LOCK 换库）；自动备份线程 15s 巡检、60s 去抖合并、留 10 份、失败记 last_error；db_session 全局 RLock+脏标记；v18 backup_events 审计表；前端 Settings 备份卡（立即备份/列表/恢复确认/失败提示）。后端 252/252（test_backup.py 8 用例含 spec 实测全链路），tsc/build 通过，Playwright E2E：备份→删车→恢复→车辆/能源/附件全回 + 设置页备份卡渲染。**至此 spec 二十三章全部落地。**
 - 遗留待办（KNOWN_ISSUES）：P1 文件删除与事务窗口（阶段末前清）、P2 保养页 UTC 日期（下次改保养模块时顺手）。
