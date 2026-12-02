@@ -10,7 +10,8 @@ import Finance from './pages/Finance'
 import Faults from './pages/Faults'
 import Reminders from './pages/Reminders'
 import Repairs from './pages/Repairs'
-import Home from './pages/Home'
+import Overview from './pages/Overview'
+import VehicleOverview from './pages/VehicleOverview'
 import Inspection from './pages/Inspection'
 import Insurance from './pages/Insurance'
 import Maintenance from './pages/Maintenance'
@@ -24,7 +25,8 @@ export default function App() {
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Overview />} />
+        <Route path="/overview/:id" element={<VehicleOverview />} />
         <Route path="/vehicles" element={<Vehicles />} />
         <Route path="/vehicles/new" element={<VehicleForm mode="new" />} />
         <Route path="/vehicles/:id" element={<VehicleDetail />} />

@@ -40,7 +40,7 @@ class TransactionTests(unittest.TestCase):
 
     # --- 自动生成 ---
     def test_energy_auto_txn(self):
-        t = "2026-12-01T08:00:00"
+        t = f"{(date.today() - timedelta(days=1)).isoformat()}T08:00:00"
         r = self.client.post(f"/api/vehicles/{self.vid}/energy", json={
             "energy_time": t, "energy_type": "fuel",
             "amount_cents": 30000, "quantity": 42.0})
@@ -56,7 +56,7 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(txns[0]["ref_id"], rec["id"])
 
     def test_no_txn_when_amount_null(self):
-        t = "2026-12-01T08:00:00"
+        t = f"{(date.today() - timedelta(days=1)).isoformat()}T08:00:00"
         r = self.client.post(f"/api/vehicles/{self.vid}/energy", json={
             "energy_time": t, "energy_type": "charging"})
         self.assertIsNone(r.json()["transaction_id"])
@@ -143,7 +143,7 @@ class TransactionTests(unittest.TestCase):
         d = date.today().isoformat()
         last_year = (date.today() - timedelta(days=400)).isoformat()
         self.client.post(f"/api/vehicles/{self.vid}/energy", json={
-            "energy_time": f"{d}T08:00:00", "energy_type": "fuel",
+            "energy_time": f"{(date.today() - timedelta(days=1)).isoformat()}T08:00:00", "energy_type": "fuel",
             "amount_cents": 30000})
         self.client.post("/api/transactions", json={
             "vehicle_id": self.vid, "txn_date": last_year,

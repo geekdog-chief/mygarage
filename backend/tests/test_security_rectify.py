@@ -9,7 +9,7 @@ import threading
 import time
 import unittest
 import zipfile
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 TMP = tempfile.TemporaryDirectory()
@@ -78,7 +78,7 @@ class SecurityRectifyTests(unittest.TestCase):
     def test_summary_flags_missing_purchase(self):
         vid = self._vehicle().json()["id"]
         self.client.post(f"/api/vehicles/{vid}/energy", json={
-            "energy_time": f"{date.today().isoformat()} 08:00",
+            "energy_time": f"{(date.today() - timedelta(days=1)).isoformat()} 08:00",
             "energy_type": "fuel", "quantity": 40, "amount_cents": 30000})
         s = self.client.get("/api/transactions/summary").json()
         self.assertTrue(s["coverage"]["incomplete"])
@@ -120,7 +120,7 @@ class SecurityRectifyTests(unittest.TestCase):
     def test_restore_rejects_db_hash_mismatch(self):
         vid = self._vehicle().json()["id"]
         self.client.post(f"/api/vehicles/{vid}/energy", json={
-            "energy_time": f"{date.today().isoformat()} 08:00",
+            "energy_time": f"{(date.today() - timedelta(days=1)).isoformat()} 08:00",
             "energy_type": "fuel", "quantity": 40, "amount_cents": 30000})
         fname = self.client.post("/api/backups").json()["filename"]
         zp = self.backups_dir / fname

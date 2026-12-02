@@ -22,6 +22,7 @@ from .routers import disposal as disposal_router
 from .routers import faults as faults_router
 from .routers import maintenance as maintenance_router
 from .routers import odometer as odometer_router
+from .routers import overview as overview_router
 from .routers import reminders as reminders_router
 from .routers import repairs as repairs_router
 from .routers import rules as rules_router
@@ -86,6 +87,7 @@ def create_app(paths: dict | None = None) -> FastAPI:
     app.include_router(odometer_router.router, prefix="/api")
     app.include_router(rules_router.router, prefix="/api")
     app.include_router(reminders_router.router, prefix="/api")
+    app.include_router(overview_router.router, prefix="/api")
     app.include_router(maintenance_router.router, prefix="/api")
     app.include_router(faults_router.router, prefix="/api")
     app.include_router(repairs_router.router, prefix="/api")

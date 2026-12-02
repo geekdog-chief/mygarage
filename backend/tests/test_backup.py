@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 TMP = tempfile.TemporaryDirectory()
@@ -49,7 +49,7 @@ class BackupTests(unittest.TestCase):
         vid = self.client.post("/api/vehicles", json={
             "brand": "B", "model": "M", "power_type": "gasoline"}).json()["id"]
         self.client.post(f"/api/vehicles/{vid}/energy", json={
-            "energy_time": f"{date.today().isoformat()} 08:00",
+            "energy_time": f"{(date.today() - timedelta(days=1)).isoformat()} 08:00",
             "energy_type": "fuel", "quantity": 40, "amount_cents": 30000})
         self.client.post("/api/attachments", json={
             "category": "invoices", "filename": "r.png",

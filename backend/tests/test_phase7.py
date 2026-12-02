@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -49,7 +49,7 @@ class Phase7Tests(unittest.TestCase):
     def _seed_and_backup(self):
         vid = self._vehicle(base_price_cents=1000000).json()["id"]
         self.client.post(f"/api/vehicles/{vid}/energy", json={
-            "energy_time": f"{date.today().isoformat()} 08:00",
+            "energy_time": f"{(date.today() - timedelta(days=1)).isoformat()} 08:00",
             "energy_type": "fuel", "quantity": 40, "amount_cents": 30000})
         self.client.post("/api/attachments", json={
             "category": "invoices", "filename": "r.png",

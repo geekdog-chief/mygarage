@@ -494,3 +494,158 @@ export interface Depreciation {
   monthly_depreciation_cents: number
   method: string
 }
+
+// ---- 车辆状态总览（spec 车辆状态总览 V1.0，只读汇总层） ----
+export type TierState = 'none' | 'unknown' | 'not_set' | 'no_anchor'
+  | 'no_data' | 'ok' | 'due_90' | 'due_30' | 'overdue'
+
+export interface OverviewOdometer { value: number; updated_at: string }
+
+export interface OverviewMaintenanceNext {
+  rule_id: string
+  item: string
+  due_date: string | null
+  due_odometer: number | null
+  remaining_days: number | null
+  remaining_km: number | null
+}
+
+export interface OverviewMaintenanceState {
+  state: TierState
+  rule_count: number
+  next?: OverviewMaintenanceNext
+}
+
+export interface OverviewInsuranceUpcoming {
+  coverage: string
+  group: InsuranceGroup
+  end_date: string
+  days: number
+}
+
+export interface OverviewInsuranceSummary {
+  state: TierState
+  counts: Record<InsuranceGroup, number>
+  nearest: (OverviewPolicy & { days: number }) | null
+  upcoming: OverviewInsuranceUpcoming[]
+}
+
+export type InsuranceGroup = 'compulsory' | 'commercial' | 'unknown'
+
+export interface OverviewInspectionState {
+  state: TierState
+  latest: {
+    id: string
+    inspect_date: string
+    result: string | null
+    next_date: string | null
+  } | null
+  remaining_days: number | null
+}
+
+export type OverallState = 'ok' | 'attention' | 'due_soon' | 'due_later'
+
+export interface OverviewVehicleCard {
+  id: string
+  display_name: string
+  brand: string
+  model: string
+  plate_no: string | null
+  status: string
+  odometer: OverviewOdometer | null
+  open_fault_count: number
+  last_maintenance: {
+    record_date: string
+    odometer: number | null
+    item: string
+    amount_cents: number | null
+  } | null
+  maintenance: OverviewMaintenanceState
+  insurance: OverviewInsuranceSummary
+  inspection: OverviewInspectionState
+  overall: OverallState
+}
+
+export interface OverviewAlert {
+  vehicle_id: string
+  vehicle_name: string
+  kind: string
+  priority: number
+  label: string
+  due_date: string | null
+  days: number | null
+  route: string
+  count?: number
+}
+
+export interface OverviewResponse {
+  vehicles: OverviewVehicleCard[]
+  alerts: OverviewAlert[]
+  today: string
+}
+
+export interface OverviewPolicy {
+  id: string
+  coverage: string
+  company: string | null
+  start_date: string
+  end_date: string
+  premium_cents: number | null
+  days: number
+  group: InsuranceGroup
+  basis: 'text' | 'price' | null
+}
+
+export interface OverviewRuleDetail {
+  rule_id: string
+  item: string
+  interval_days: number | null
+  interval_km: number | null
+  anchor_date: string | null
+  anchor_odometer: number | null
+  due_date: string | null
+  due_odometer: number | null
+  remaining_days: number | null
+  remaining_km: number | null
+  state: TierState
+}
+
+export interface OverviewFault {
+  id: string
+  symptom: string
+  found_date: string
+  severity: string | null
+  status: string
+  notes: string | null
+}
+
+export interface OverviewActivity {
+  date: string
+  type: string
+  title: string
+  route: string
+}
+
+export interface VehicleOverviewResponse {
+  card: OverviewVehicleCard
+  basic: {
+    plate_no: string | null
+    status: string
+    odometer: OverviewOdometer | null
+  }
+  insurance_groups: Record<InsuranceGroup, {
+    state: TierState
+    policies: OverviewPolicy[]
+  }>
+  maintenance_rules: OverviewRuleDetail[]
+  open_faults: OverviewFault[]
+  inspection: OverviewInspectionState
+  activity: OverviewActivity[]
+  today: string
+}
+
+export const overviewApi = {
+  list: () => api<OverviewResponse>('/api/overview'),
+  detail: (vehicleId: string) =>
+    api<VehicleOverviewResponse>(`/api/overview/${vehicleId}`),
+}
