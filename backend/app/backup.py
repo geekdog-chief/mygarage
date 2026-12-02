@@ -87,23 +87,48 @@ def do_backup(paths: dict, kind: str = "manual", check_drift: bool = True) -> di
     """
     if kind not in ("manual", "auto", "protective"):
         raise BackupError(f"unknown_kind: {kind}")
+    interval_warnings = _interval_check(paths)
+    if interval_warnings:
+        global _last_error
+        _last_error = f"since last backup: {'; '.join(interval_warnings[:5])}"
     manifest = _do_backup(paths, kind)
     if not check_drift:
         return manifest  # 恢复内的保护性备份：场景本就容忍库/盘不一致
-    n_zip_attach = sum(1 for f in manifest["files"]
-                       if f["path"].startswith("attachments/"))
     for _attempt in range(2):
-        with dbmod.db_session(paths) as conn:
-            n_db = conn.execute("SELECT COUNT(*) FROM attachments").fetchone()[0]
-        n_disk = len([p for p in paths["attachments"].rglob("*") if p.is_file()]) \
-            if paths["attachments"].exists() else 0
-        if n_db == n_disk == n_zip_attach:
+        issues = _content_check(paths, manifest)
+        if not issues:
             return manifest
         manifest = _do_backup(paths, kind)
-        n_zip_attach = sum(1 for f in manifest["files"]
-                           if f["path"].startswith("attachments/"))
-    raise BackupError(
-        f"attachment_drift: db={n_db} disk={n_disk} zip={n_zip_attach}")
+    raise BackupError(f"attachment_drift: {'; '.join(issues[:3])}")
+
+
+def _content_check(paths: dict, manifest: dict) -> list[str]:
+    """全量内容校验（非抽样）：磁盘当前附件逐一重算 sha256，
+    与 zip manifest 比对；同时比对库附件行数。返回问题列表（空=一致）。"""
+    issues: list[str] = []
+    with dbmod.db_session(paths) as conn:
+        n_db = conn.execute("SELECT COUNT(*) FROM attachments").fetchone()[0]
+    zip_files = {f["path"]: f for f in manifest["files"]
+                 if f["path"].startswith("attachments/")}
+    disk_files = {}
+    attach_dir: Path = paths["attachments"]
+    if attach_dir.exists():
+        for p in attach_dir.rglob("*"):
+            if p.is_file():
+                rel = f"attachments/{p.relative_to(attach_dir).as_posix()}"
+                disk_files[rel] = p
+    if n_db != len(disk_files):
+        issues.append(f"count db={n_db} disk={len(disk_files)}")
+    for rel, f in zip_files.items():
+        p = disk_files.get(rel)
+        if p is None:
+            issues.append(f"missing: {rel}")
+        elif _sha256_file(p) != f["sha256"]:
+            issues.append(f"content: {rel}")
+    for rel in disk_files:
+        if rel not in zip_files:
+            issues.append(f"new: {rel}")
+    return issues
 
 
 def _do_backup(paths: dict, kind: str) -> dict:
@@ -163,8 +188,49 @@ def _do_backup(paths: dict, kind: str) -> dict:
     _record_event(paths, kind, zip_path.name, "ok", None)
     manifest["filename"] = zip_path.name
     manifest["size"] = zip_path.stat().st_size
+    if kind in ("manual", "auto"):
+        try:
+            _manifest_path(paths).write_text(
+                json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
     return manifest
 
+
+
+def _manifest_path(paths: dict) -> Path:
+    return _data_dir(paths) / "last_backup_manifest.json"
+
+
+def _interval_check(paths: dict) -> list[str]:
+    """备份间隔期检测：磁盘当前附件 vs 上次备份 manifest 全量 sha256 比对。
+    发现两次备份之间被修改/新增/删除的附件（信息性警告，不阻断备份）。"""
+    mp = _manifest_path(paths)
+    if not mp.exists():
+        return []
+    try:
+        last = json.loads(mp.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    last_files = {f["path"]: f["sha256"] for f in last.get("files", [])
+                  if f["path"].startswith("attachments/")}
+    attach_dir: Path = paths["attachments"]
+    disk_files = {}
+    if attach_dir.exists():
+        for p in attach_dir.rglob("*"):
+            if p.is_file():
+                disk_files[f"attachments/{p.relative_to(attach_dir).as_posix()}"] = p
+    issues = []
+    for rel, h in last_files.items():
+        p = disk_files.get(rel)
+        if p is None:
+            issues.append(f"deleted: {rel}")
+        elif _sha256_file(p) != h:
+            issues.append(f"modified: {rel}")
+    for rel in disk_files:
+        if rel not in last_files:
+            issues.append(f"added: {rel}")
+    return issues
 
 def _version_tuple(v: str) -> tuple:
     try:
@@ -220,11 +286,15 @@ def verify_backup(zip_path: Path, extract_to: Path) -> dict:
 
 
 def restore_backup(paths: dict, filename: str) -> dict:
-    """五步验证 + 保护性备份 + 整体原子切换（恢复期间 RESTORING 拒绝新请求）。"""
+    """五步验证 + 保护性备份 + 整体原子切换。
+
+    进入 connection_drain：置位 RESTORING（与 db_session 入口原子互斥）
+    并等待全部在途连接关闭（fd 释放后才 rename，Windows 不被阻塞；
+    POSIX 无活连接写旧 inode）。超时 409，状态零改动。
+    """
     data_dir = _data_dir(paths)
     zip_path = data_dir / "backups" / Path(filename).name
-    dbmod.set_restoring(True)
-    try:
+    with dbmod.connection_drain():
         with dbmod.bypass_restore_gate(), tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             manifest = verify_backup(zip_path, tmp)
@@ -261,7 +331,7 @@ def restore_backup(paths: dict, filename: str) -> dict:
                 if actual_count != staged_count:
                     raise BackupError(
                         f"attachment_count_mismatch: {actual_count}!={staged_count}")
-                shutil.rmtree(old_db, ignore_errors=True)
+                old_db.unlink(missing_ok=True)
                 if moved_attach:
                     shutil.rmtree(old_attach, ignore_errors=True)
             except Exception:
@@ -280,8 +350,6 @@ def restore_backup(paths: dict, filename: str) -> dict:
             return {"restored_from": zip_path.name,
                     "protected_as": protection["filename"],
                     "counts": manifest.get("counts", {})}
-    finally:
-        dbmod.set_restoring(False)
 
 
 def list_backups(paths: dict) -> dict:

@@ -23,6 +23,32 @@ from . import migrations
 _dirty_at: float | None = None
 _restoring = threading.Event()
 _gate_bypass = threading.local()  # 恢复流程内部调用放行（protective 备份/事件记录）
+_conn_cond = threading.Condition()
+_active_conns = 0
+
+
+def active_connections() -> int:
+    return _active_conns
+
+
+@contextmanager
+def connection_drain(timeout: float = 30.0) -> None:
+    """恢复流程专用：置位 RESTORING（与 db_session 入口原子互斥），
+    等待在途连接排空。超时抛 HTTPException(409)，状态零改动。"""
+    with _conn_cond:
+        _restoring.set()
+        ok = _conn_cond.wait_for(lambda: _active_conns == 0, timeout=timeout)
+        if not ok:
+            _restoring.clear()
+            raise HTTPException(status_code=409, detail={
+                "code": "drain_timeout",
+                "message": f"active connections did not drain in {timeout}s"})
+    try:
+        yield
+    finally:
+        with _conn_cond:
+            _restoring.clear()
+            _conn_cond.notify_all()
 
 
 @contextmanager
@@ -73,11 +99,19 @@ def init_db(db_file) -> None:
 
 @contextmanager
 def db_session(paths: dict, for_write: bool = False):
-    """for_write=True 才标记脏（触发自动备份）；只读 GET 默认不脏。"""
-    if _restoring.is_set() and not getattr(_gate_bypass, "on", False):
-        raise HTTPException(status_code=503, detail={
-            "code": "restoring",
-            "message": "restore in progress; retry in a moment"})
+    """for_write=True 才标记脏（触发自动备份）；只读 GET 默认不脏。
+
+    RESTORING 检查与计数 +1 在 _conn_cond 原子区内完成（竞态消除）；
+    连接关闭时 -1 并唤醒恢复的排空等待。
+    """
+    global _active_conns
+    if not getattr(_gate_bypass, "on", False):
+        with _conn_cond:
+            if _restoring.is_set():
+                raise HTTPException(status_code=503, detail={
+                    "code": "restoring",
+                    "message": "restore in progress; retry in a moment"})
+            _active_conns += 1
     conn = connect(paths["database"] / "mygarage.db")
     try:
         yield conn
@@ -89,6 +123,10 @@ def db_session(paths: dict, for_write: bool = False):
         raise
     finally:
         conn.close()
+        if not getattr(_gate_bypass, "on", False):
+            with _conn_cond:
+                _active_conns -= 1
+                _conn_cond.notify_all()
 
 
 def require_active(conn: sqlite3.Connection, vehicle_id: str) -> None:
