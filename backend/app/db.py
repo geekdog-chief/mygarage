@@ -1,7 +1,14 @@
 """SQLite 连接与事务管理。
 
-裁决书 C 项：WAL + busy_timeout + 外键约束，双进程（未来提醒服务）共享数据库。
-注意 WAL 不解除单写者限制，所有写入必须短事务。
+WAL + busy_timeout + 外键约束，双进程共享数据库。注意 WAL 不解除单写者限制，
+所有写入必须短事务。
+
+热修复（12-02）：db_session 不再跨 yield 持 DB_LOCK——FastAPI 依赖的
+__exit__ 被 anyio 调度到不同工作线程，RLock 跨线程 release 必崩
+（RuntimeError: cannot release un-acquired lock）。并发安全由
+WAL + busy_timeout(5s) 保证；备份一致性由 SQLite backup API 在线快照
++ 备份后附件数校验重试保证；恢复期间由 RESTORING 标志拒绝新请求
+（避免写入正被换走的旧数据库文件）。
 """
 from __future__ import annotations
 
@@ -13,13 +20,22 @@ from contextlib import contextmanager
 
 from . import migrations
 
-# 全局序列化锁：正常请求零争用；恢复流程持锁换库期间阻断一切读写
-DB_LOCK = threading.RLock()
 _dirty_at: float | None = None
+_restoring = threading.Event()
+_gate_bypass = threading.local()  # 恢复流程内部调用放行（protective 备份/事件记录）
+
+
+@contextmanager
+def bypass_restore_gate():
+    _gate_bypass.on = True
+    try:
+        yield
+    finally:
+        _gate_bypass.on = False
 
 
 def mark_dirty() -> None:
-    """写事务提交后由 db_session 调用：变更触发备份（spec 二十）。"""
+    """写事务提交后调用：变更触发备份（spec 二十）。"""
     global _dirty_at
     import time
     _dirty_at = time.time()
@@ -34,9 +50,11 @@ def clear_dirty() -> None:
     _dirty_at = None
 
 
+def set_restoring(on: bool) -> None:
+    _restoring.set() if on else _restoring.clear()
+
+
 def connect(db_file) -> sqlite3.Connection:
-    # check_same_thread=False：FastAPI 可能在线程池的不同工作线程中创建与关闭连接；
-    # 连接为请求级私有，不存在跨线程并发共用，文件级并发由 WAL + busy_timeout 保障。
     conn = sqlite3.connect(str(db_file), timeout=5, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
@@ -55,19 +73,22 @@ def init_db(db_file) -> None:
 
 @contextmanager
 def db_session(paths: dict, for_write: bool = False):
-    """for_write=True 才标记脏（触发自动备份）；只读 GET 默认不脏（审计 P2-5）。"""
-    with DB_LOCK:
-        conn = connect(paths["database"] / "mygarage.db")
-        try:
-            yield conn
-            conn.commit()
-            if for_write:
-                mark_dirty()
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
+    """for_write=True 才标记脏（触发自动备份）；只读 GET 默认不脏。"""
+    if _restoring.is_set() and not getattr(_gate_bypass, "on", False):
+        raise HTTPException(status_code=503, detail={
+            "code": "restoring",
+            "message": "restore in progress; retry in a moment"})
+    conn = connect(paths["database"] / "mygarage.db")
+    try:
+        yield conn
+        conn.commit()
+        if for_write:
+            mark_dirty()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def require_active(conn: sqlite3.Connection, vehicle_id: str) -> None:
