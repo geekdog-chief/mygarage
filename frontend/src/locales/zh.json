@@ -412,5 +412,13 @@
   "settings.backupKind.auto": "自动",
   "settings.backupKind.protective": "保护性",
   "settings.backupKind.unknown": "未知",
-  "finance.incompleteHint": "注意：{n} 项成本数据缺失（部分车辆无购车流水或购车成本未录入），生命周期净成本被低估。"
+  "finance.incompleteHint": "注意：{n} 项成本数据缺失（部分车辆无购车流水或购车成本未录入），生命周期净成本被低估。",
+  "depreciation.title": "折旧估算",
+  "depreciation.cost": "购车总成本",
+  "depreciation.depreciated": "累计折旧",
+  "depreciation.value": "估算现值",
+  "depreciation.monthly": "月均折旧",
+  "depreciation.held": "已持有",
+  "depreciation.months": "个月",
+  "depreciation.insufficient": "购车成本或日期未录入，无法估算"
 }

@@ -5,6 +5,7 @@ import {
 } from '../api'
 import { useI18n } from '../i18n'
 import { useAuth } from '../Layout'
+import type { Depreciation } from '../api'
 import { notify } from '../notify'
 import { downloadCanvas, renderVehicleCard } from '../share'
 
@@ -29,11 +30,14 @@ export default function VehicleDetail() {
   const { canEdit } = useAuth()
   const [vehicle, setVehicle] = useState<Vehicle | null>(null)
   const [currentOdo, setCurrentOdo] = useState<number | null>(null)
+  const [dep, setDep] = useState<Depreciation | null>(null)
   const [error, setError] = useState<string>('')
 
   const load = useCallback(() => {
     if (!id) return
     vehicleApi.get(id).then(setVehicle).catch((e: ApiError) => setError(e.code))
+    fetch(`/api/vehicles/${id}/depreciation`).then((r) =>
+      r.ok ? r.json().then(setDep) : setDep(null)).catch(() => setDep(null))
     odometerApi.current(id).then((r) => {
       setCurrentOdo(r.current ? r.current.odometer : null)
     }).catch(() => {})
@@ -143,6 +147,20 @@ export default function VehicleDetail() {
           {t('vehicles.unknownCount').replace('{n}', String(summary.unknownCount))} ·{' '}
           {summary.complete ? t('vehicles.completeYes') : t('vehicles.completeNo')}
         </p>
+      </div>
+      <div className="card">
+        <h2>{t('depreciation.title')}</h2>
+        {dep ? (
+          <table className="kv"><tbody>
+            <tr><th>{t('depreciation.cost')}</th><td>{yuan(dep.purchase_cost_cents)} 元</td></tr>
+            <tr><th>{t('depreciation.depreciated')}</th>
+              <td>{yuan(dep.depreciated_cents)} 元（{t('depreciation.held')} {dep.held_months}/{dep.useful_months} {t('depreciation.months')}）</td></tr>
+            <tr><th>{t('depreciation.value')}</th><td>{yuan(dep.estimated_value_cents)} 元</td></tr>
+            <tr><th>{t('depreciation.monthly')}</th><td>{yuan(dep.monthly_depreciation_cents)} 元</td></tr>
+          </tbody></table>
+        ) : (
+          <p className="muted">{t('depreciation.insufficient')}</p>
+        )}
       </div>
     </div>
   )

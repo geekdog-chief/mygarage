@@ -480,3 +480,17 @@ export const rulesApi = {
     api<MaintenanceRule>(`/api/vehicles/${vehicleId}/rules`,
       { method: 'POST', body: JSON.stringify(body) }),
 }
+
+// ---- 折旧估算（spec 二十章） ----
+export interface Depreciation {
+  vehicle_id: string
+  purchase_cost_cents: number
+  known_fields: number
+  unknown_fields: number
+  held_months: number
+  useful_months: number
+  depreciated_cents: number
+  estimated_value_cents: number
+  monthly_depreciation_cents: number
+  method: string
+}

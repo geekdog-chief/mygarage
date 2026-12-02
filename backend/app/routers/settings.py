@@ -21,6 +21,7 @@ DEFAULTS = {
     "ai_provider": "ollama",
     "ai_base_url": "http://127.0.0.1:11434",
     "ai_model": "gemma4:latest",
+    "depreciation_months": "120",
 }
 
 

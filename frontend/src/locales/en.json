@@ -412,5 +412,13 @@
   "settings.backupKind.auto": "Auto",
   "settings.backupKind.protective": "Protective",
   "settings.backupKind.unknown": "Unknown",
-  "finance.incompleteHint": "Note: {n} cost item(s) missing (some vehicles lack purchase entries or cost fields unknown); lifecycle net cost is understated."
+  "finance.incompleteHint": "Note: {n} cost item(s) missing (some vehicles lack purchase entries or cost fields unknown); lifecycle net cost is understated.",
+  "depreciation.title": "Depreciation estimate",
+  "depreciation.cost": "Purchase cost",
+  "depreciation.depreciated": "Depreciated",
+  "depreciation.value": "Estimated value",
+  "depreciation.monthly": "Monthly depreciation",
+  "depreciation.held": "Held",
+  "depreciation.months": "months",
+  "depreciation.insufficient": "Cost or purchase date missing; cannot estimate"
 }

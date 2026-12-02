@@ -1,28 +1,48 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { remindersApi, vehicleApi, type Reminder, type Vehicle } from '../api'
+import { attachmentApi, remindersApi, transactionApi, vehicleApi, type Attachment, type Reminder, type Vehicle } from '../api'
 import { useI18n } from '../i18n'
 import { useAuth } from '../Layout'
 import { dueText } from './Reminders'
 
-/** 首页：当前车辆列表 + 待处理提醒（spec 十八章）。无装饰、无未实现模块占位。 */
+/** 首页四要素（spec 十八章）：当前车辆、年度支出、待处理提醒、最近记录。 */
 export default function Home() {
   const { t } = useI18n()
   const { canEdit } = useAuth()
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [reminders, setReminders] = useState<Reminder[]>([])
+  const [yearExpense, setYearExpense] = useState<number | null>(null)
+  const [recentAttachments, setRecentAttachments] = useState<Attachment[]>([])
   const [error, setError] = useState(false)
 
   useEffect(() => {
     vehicleApi.list().then(setVehicles).catch(() => setError(true))
     remindersApi.list().then(setReminders).catch(() => {})
+    transactionApi.summary().then((s) => {
+      const y = new Date().getFullYear()
+      const row = s.by_year.find((r) => Number(r.year) === y)
+      setYearExpense(row ? row.expense_cents : 0)
+    }).catch(() => {})
+    attachmentApi.list().then((list) =>
+      setRecentAttachments(list.slice(0, 5))).catch(() => {})
   }, [])
 
   const actionable = reminders.filter((r) => r.status !== 'snoozed')
+  const recentVehicles = [...vehicles]
+    .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
+    .slice(0, 5)
 
   return (
     <div>
       <h1>{t('home.title')}</h1>
+      <div className="card">
+        <h2>{t('home.yearSpend')}</h2>
+        {yearExpense === null ? <p className="muted">{t('common.loading')}</p> : (
+          <p className="big-number">
+            {(yearExpense / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+          </p>
+        )}
+      </div>
       <div className="card">
         <h2>{t('home.reminders')}（{actionable.length}）</h2>
         {actionable.length === 0 ? (
@@ -66,6 +86,30 @@ export default function Home() {
               </tbody>
             </table>
           </div>
+        )}
+      </div>
+      <div className="card">
+        <h2>{t('home.recentVehicles')}</h2>
+        {recentVehicles.length === 0 ? <p className="muted">{t('common.empty')}</p> : (
+          <ul className="reminder-list">
+            {recentVehicles.map((v) => (
+              <li key={v.id}>
+                <Link to={`/vehicles/${v.id}`}>{v.brand} {v.model}</Link>
+                <span className="muted"> · {v.created_at?.slice(0, 10) ?? ''}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <h2>{t('home.recentAttachments')}</h2>
+        {recentAttachments.length === 0 ? <p className="muted">{t('common.empty')}</p> : (
+          <ul className="reminder-list">
+            {recentAttachments.map((a) => (
+              <li key={a.id}>
+                <Link to="/attachments">{a.original_name}</Link>
+                <span className="muted"> · {a.created_at.slice(0, 10)}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>

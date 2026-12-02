@@ -12,6 +12,7 @@ from .db import db_session, init_db
 from .routers import accidents as accidents_router
 from .routers import ai as ai_router
 from .routers import backup as backup_router
+from .routers import valuation as valuation_router
 from .routers import attachments, auth as auth_router
 from .routers import energy as energy_router
 from .routers import inspection as inspection_router
@@ -80,6 +81,7 @@ def create_app(paths: dict | None = None) -> FastAPI:
     app.include_router(attachments.router, prefix="/api")
     app.include_router(ai_router.router, prefix="/api")
     app.include_router(backup_router.router, prefix="/api")
+    app.include_router(valuation_router.router, prefix="/api")
     app.include_router(settings_router.router, prefix="/api")
     app.include_router(odometer_router.router, prefix="/api")
     app.include_router(rules_router.router, prefix="/api")
