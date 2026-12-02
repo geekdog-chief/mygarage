@@ -75,3 +75,5 @@
 
 - **保养锚点语义变更（2026-12-03 用户裁决）**：锚点从"按项目名精确匹配"改为"**该车最新一条保养时里程（odometer）非空的保养记录**"。理由：换机油/机滤填里程即锚点；轮胎/电瓶/改色膜等一次性零件不填里程，自然排除，不产生"无保养锚点"误导。overview.py 与 reminders.py 引擎同步改；周期页规则 item 字段降级为纯标签（每车一套周期参数：天数+km+提前天数）。test_overview 新增 test_anchor_ignores_item_name_uses_latest_odometer（轮胎无里程+机油有里程异名，断言锚 78000/到期 85500）。回归 339/339，tsc/build 0 错误，E2E 截图 anchor_fix.png 验证总览显示"到期里程 85,500 km · 剩 7,509 km [正常]"。
 
+- **保险分组倒计时完成（2026-12-03 用户裁决）**：首页卡片保险行不再只显示"正常"，改为按险种各自显示最早到期保单倒计时（交强险 X 天后到期 · 商业险 Y 天后到期），无 90 天阈值（永远可见），过期标红，无保单险种显示"未录入"，unknown 组并入提示。后端 _insurance_summary 新增 earliest 字段（per-group earliest policy）；前端 Overview.tsx 卡片保险行重写。test_overview 新增 2 用例。回归 341/341，tsc/build 0 错误，E2E 截图 insurance_groups.png 验证双险独立倒计时。
+

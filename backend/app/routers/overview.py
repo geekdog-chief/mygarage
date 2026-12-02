@@ -234,9 +234,15 @@ def _group_state(policies: list[dict]) -> str:
 def _insurance_summary(policies: list[dict]) -> dict:
     counts = {"compulsory": 0, "commercial": 0, "unknown": 0}
     nearest = None
+    earliest: dict[str, dict | None] = {
+        "compulsory": None, "commercial": None, "unknown": None}
     upcoming = []
     for p in policies:
         counts[p["group"]] += 1
+        e = earliest[p["group"]]
+        if e is None or (p["days"] is not None and
+                         (e["days"] is None or p["days"] < e["days"])):
+            earliest[p["group"]] = p
         if nearest is None or (p["days"] is not None and
                                (nearest["days"] is None or
                                 p["days"] < nearest["days"])):
@@ -250,7 +256,8 @@ def _insurance_summary(policies: list[dict]) -> dict:
     else:
         state = _group_state(policies)
     return {"state": state, "counts": counts,
-            "nearest": nearest, "upcoming": upcoming}
+            "nearest": nearest, "upcoming": upcoming,
+            "earliest": earliest}
 
 
 def _inspection_state(conn, vehicle_id: str, today: date) -> dict:

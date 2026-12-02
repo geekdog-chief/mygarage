@@ -510,5 +510,6 @@
   "ai.srcMaintenance": "保养记录",
   "ai.srcRepair": "维修记录",
   "maintenance.edited": "已编辑（带审计留痕）",
-  "overview.dueOdometer": "到期里程 {n} km"
+  "overview.dueOdometer": "到期里程 {n} km",
+  "overview.notRecorded": "未录入"
 }

@@ -510,5 +510,6 @@
   "ai.srcMaintenance": "Maintenance",
   "ai.srcRepair": "Repair",
   "maintenance.edited": "edited (audit trail)",
-  "overview.dueOdometer": "due at {n} km"
+  "overview.dueOdometer": "due at {n} km",
+  "overview.notRecorded": " not recorded"
 }

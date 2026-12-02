@@ -139,8 +139,17 @@ function VehicleCard({ v, t }: { v: OverviewVehicleCard; t: (k: string) => strin
         <span className={TIER_CLASS[ins.state as TierState]}>
           {t(`overview.state.${ins.state as TierState}`)}
         </span>
-        {ins.nearest && ins.nearest.days <= 90 &&
-          <span className="muted"> · {ins.nearest.coverage} {daysText(ins.nearest.days, t)}</span>}
+        {(['compulsory', 'commercial'] as const).map((g) => {
+          const e = ins.earliest[g]
+          if (!e) return <span key={g}> · {t(`overview.group.${g}`)}{t('overview.notRecorded')}</span>
+          return (
+            <span key={g} className={e.days < 0 ? 'row-overdue' : 'muted'}>
+              {' · '}{t(`overview.group.${g}`)} {daysText(e.days, t)}
+            </span>
+          )
+        })}
+        {ins.earliest.unknown &&
+          <span className="muted"> · {t('overview.group.unknown')} {daysText(ins.earliest.unknown.days, t)}</span>}
         {' · '}{t('overview.inspection.title')}：
         <span className={TIER_CLASS[insp.state as TierState]}>
           {t(`overview.state.${insp.state as TierState}`)}

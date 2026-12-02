@@ -251,6 +251,25 @@ class OverviewTests(unittest.TestCase):
         self.assertEqual(c["insurance"]["state"], "overdue")
         self.assertEqual(c["overall"], "attention")
 
+    def test_card_earliest_per_group(self):
+        """卡片按险种各自显示最早到期保单（用户裁决 2026-12-03）。"""
+        vid = self._vehicle()
+        self._insurance(vid, "交强险", days_to_end=200, premium_cents=95000)
+        self._insurance(vid, "商业三者100万", days_to_end=25,
+                        premium_cents=280000)
+        c = self._card(vid)
+        e = c["insurance"]["earliest"]
+        self.assertEqual(e["compulsory"]["days"], 200)
+        self.assertEqual(e["commercial"]["days"], 25)
+        # 无 unknown 保单
+        self.assertIsNone(e["unknown"])
+
+    def test_card_earliest_missing_group_none(self):
+        vid = self._vehicle()
+        self._insurance(vid, "交强险", days_to_end=100, premium_cents=95000)
+        c = self._card(vid)
+        self.assertIsNone(c["insurance"]["earliest"]["commercial"])
+
     def test_insurance_due_tiers(self):
         vid = self._vehicle()
         self._insurance(vid, "交强险", days_to_end=20, premium_cents=95000)

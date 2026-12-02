@@ -540,6 +540,7 @@ export interface OverviewInsuranceSummary {
   counts: Record<InsuranceGroup, number>
   nearest: (OverviewPolicy & { days: number }) | null
   upcoming: OverviewInsuranceUpcoming[]
+  earliest: Record<InsuranceGroup, (OverviewPolicy & { days: number }) | null>
 }
 
 export type InsuranceGroup = 'compulsory' | 'commercial' | 'unknown'
