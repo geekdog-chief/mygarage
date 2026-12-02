@@ -88,7 +88,7 @@ def create_transaction(body: TransactionIn, request: Request,
 
 
 @router.get("/summary")
-def summary(conn: sqlite3.Connection = Depends(get_db_w)):
+def summary(conn: sqlite3.Connection = Depends(get_db)):
     """四口径汇总 + 数据覆盖说明（spec 十四：数据不完整必须显示统计限制）。"""
     rows = conn.execute(
         f"SELECT {COLUMNS} FROM transactions ORDER BY txn_date").fetchall()

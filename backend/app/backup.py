@@ -231,33 +231,55 @@ def restore_backup(paths: dict, filename: str) -> dict:
                 p.unlink()
         shutil.copy2(tmp / "database" / "mygarage.db",
                      paths["database"] / "mygarage.db")
-        # 原子切换附件目录（审计 P1-4）：改名旧目录 -> 就位新目录 -> 验证 -> 清理；
-        # 任一步失败回滚改名，原数据不动
+        # 整体原子切换（审计 P1-1）：库与附件作为两个完整整体互换——
+        # 先把"当前库+附件"整体挪到暂存位，再把"备份库+附件"整体就位；
+        # 任一步失败整体回滚（暂存位改回），不存在库新附件旧的中间态。
+        db_file: Path = paths["database"] / "mygarage.db"
         attach_dir: Path = paths["attachments"]
-        old_dir = attach_dir.parent / f"attachments.old-{int(time.time())}"
-        renamed = False
+        ts = int(time.time())
+        old_db = db_file.parent / f"mygarage.db.old-{ts}"
+        old_attach = attach_dir.parent / f"attachments.old-{ts}"
+        moved_db = moved_attach = False
         try:
+            # 1) 挪走当前数据（整体）
+            dbmod.connect(db_file).execute("PRAGMA wal_checkpoint(TRUNCATE)").close()
+            for ext in ("-wal", "-shm"):
+                p = db_file.parent / f"mygarage.db{ext}"
+                if p.exists():
+                    p.unlink()
+            db_file.rename(old_db)
+            moved_db = True
             if attach_dir.exists():
-                attach_dir.rename(old_dir)
-                renamed = True
+                attach_dir.rename(old_attach)
+                moved_attach = True
+            # 2) 就位备份数据（整体）
+            db_file.write_bytes((tmp / "database" / "mygarage.db").read_bytes())
             staged = tmp / "attachments"
             if staged.exists():
                 shutil.copytree(staged, attach_dir)
             else:
                 attach_dir.mkdir(parents=True, exist_ok=True)
-            # 就位后验证：文件数与 manifest 一致
+            # 3) 就位后验证：附件文件数与 manifest 一致
             staged_count = len(list(staged.rglob("*"))) if staged.exists() else 0
             actual_count = len(list(attach_dir.rglob("*")))
             if actual_count != staged_count:
-                raise BackupError(f"attachment_count_mismatch: {actual_count}!={staged_count}")
+                raise BackupError(
+                    f"attachment_count_mismatch: {actual_count}!={staged_count}")
+            # 4) 验证通过：清理暂存位旧数据
+            shutil.rmtree(old_db.parent / old_db.name, ignore_errors=True)
+            if moved_attach:
+                shutil.rmtree(old_attach, ignore_errors=True)
         except Exception:
+            # 整体回滚：撤掉就位的备份数据，暂存位改回
+            if db_file.exists():
+                db_file.unlink()
             if attach_dir.exists():
                 shutil.rmtree(attach_dir, ignore_errors=True)
-            if renamed:
-                old_dir.rename(attach_dir)  # 回滚：恢复原目录
+            if moved_db:
+                old_db.rename(db_file)
+            if moved_attach:
+                old_attach.rename(attach_dir)
             raise
-        if renamed:
-            shutil.rmtree(old_dir, ignore_errors=True)  # 验证通过后清理旧目录
         _record_event(paths, "restore", zip_path.name, "ok",
                       f"protected_as={protection['filename']}")
         dbmod.clear_dirty()

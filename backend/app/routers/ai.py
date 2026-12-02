@@ -105,14 +105,14 @@ def _one(request: Request, conn, attachment_id: str, doc_type: str) -> dict:
 @router.post("/recognize")
 def recognize_one(body: AiRecognizeIn, request: Request,
                   _w=Depends(require_write),
-                  conn: sqlite3.Connection = Depends(get_db)):
+                  conn: sqlite3.Connection = Depends(get_db_w)):
     return _one(request, conn, body.attachment_id, body.doc_type)
 
 
 @router.post("/recognize/batch")
 def recognize_batch(body: AiBatchIn, request: Request,
                     _w=Depends(require_write),
-                    conn: sqlite3.Connection = Depends(get_db)):
+                    conn: sqlite3.Connection = Depends(get_db_w)):
     if body.doc_type not in ai.DOC_TYPES:
         raise HTTPException(status_code=422, detail={
             "code": "validation_error",
@@ -132,7 +132,7 @@ def recognize_batch(body: AiBatchIn, request: Request,
 
 
 @router.get("/imports")
-def list_imports(conn: sqlite3.Connection = Depends(get_db_w)):
+def list_imports(conn: sqlite3.Connection = Depends(get_db)):
     rows = conn.execute(
         "SELECT i.id, i.doc_type, i.attachment_id, i.status, i.candidates_json, "
         "i.error, i.created_at, i.resolved_at, a.original_name "
@@ -151,7 +151,7 @@ def list_imports(conn: sqlite3.Connection = Depends(get_db_w)):
 @router.post("/imports/{import_id}/resolve")
 def resolve_import(import_id: str, body: AiResolveIn,
                    _w=Depends(require_write),
-                   conn: sqlite3.Connection = Depends(get_db)):
+                   conn: sqlite3.Connection = Depends(get_db_w)):
     row = conn.execute(
         "SELECT id, status FROM ai_imports WHERE id = ?", (import_id,)).fetchone()
     if row is None:
@@ -175,7 +175,7 @@ def resolve_import(import_id: str, body: AiResolveIn,
 @router.post("/imports/{import_id}/commit")
 def commit_import(import_id: str, body: AiCommitIn, request: Request,
                   _w=Depends(require_write),
-                  conn: sqlite3.Connection = Depends(get_db)):
+                  conn: sqlite3.Connection = Depends(get_db_w)):
     """幂等确认：同一 import_id 至多创建一条业务记录。
 
     事务顺序：状态闸门（条件 UPDATE，pending -> confirmed）→ 业务写入 →
@@ -228,6 +228,6 @@ def commit_import(import_id: str, body: AiCommitIn, request: Request,
 
 
 @router.get("/config")
-def ai_config(conn: sqlite3.Connection = Depends(get_db_w)):
+def ai_config(conn: sqlite3.Connection = Depends(get_db)):
     """识别配置（配置位，不写死；密码等敏感项永不经过此端点）。"""
     return ai.get_settings(conn)

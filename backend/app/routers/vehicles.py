@@ -127,7 +127,7 @@ def create_vehicle(body: VehicleIn, _w=Depends(require_write), conn: sqlite3.Con
 
 
 @router.get("/{vehicle_id}")
-def get_vehicle(vehicle_id: str, conn: sqlite3.Connection = Depends(get_db_w)):
+def get_vehicle(vehicle_id: str, conn: sqlite3.Connection = Depends(get_db)):
     return _get_vehicle_or_404(conn, vehicle_id)
 
 

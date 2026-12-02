@@ -117,7 +117,7 @@ def upload_attachment(body: AttachmentIn, request: Request,
 
 
 @router.get("/{attachment_id}")
-def get_attachment(attachment_id: str, conn: sqlite3.Connection = Depends(get_db_w)):
+def get_attachment(attachment_id: str, conn: sqlite3.Connection = Depends(get_db)):
     return _row_to_dict(_get_row_or_404(conn, attachment_id))
 
 
