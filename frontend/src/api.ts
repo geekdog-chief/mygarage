@@ -479,6 +479,13 @@ export const rulesApi = {
   create: (vehicleId: string, body: Record<string, unknown>) =>
     api<MaintenanceRule>(`/api/vehicles/${vehicleId}/rules`,
       { method: 'POST', body: JSON.stringify(body) }),
+  update: (vehicleId: string, ruleId: string,
+           body: Record<string, unknown>) =>
+    api<MaintenanceRule>(`/api/vehicles/${vehicleId}/rules/${ruleId}`,
+      { method: 'PATCH', body: JSON.stringify(body) }),
+  remove: (vehicleId: string, ruleId: string) =>
+    api<void>(`/api/vehicles/${vehicleId}/rules/${ruleId}`,
+      { method: 'DELETE' }),
 }
 
 // ---- 折旧估算（spec 二十章） ----

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  ApiError, attachmentApi, maintenanceApi, readFileAsBase64, vehicleApi,
-  type MaintenanceRecord, type Vehicle,
+  ApiError, attachmentApi, maintenanceApi, readFileAsBase64, rulesApi,
+  vehicleApi,
+  type MaintenanceRecord, type MaintenanceRule, type Vehicle,
 } from '../api'
 import { useI18n } from '../i18n'
 import { useAuth } from '../Layout'
@@ -12,11 +13,51 @@ function fmtAmount(cents: number | null): string {
   return (cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2 })
 }
 
+function errText(err: unknown, t: (k: string) => string): string {
+  return err instanceof ApiError
+    ? (t(`error.${err.code}`) !== `error.${err.code}` ? t(`error.${err.code}`) : err.code)
+    : t('error.network')
+}
+
 export default function Maintenance() {
   const { t } = useI18n()
-  const { canEdit } = useAuth()
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [vid, setVid] = useState('')
+  const [tab, setTab] = useState<'record' | 'rules'>('record')
+
+  useEffect(() => {
+    vehicleApi.list().then((list) => {
+      setVehicles(list)
+      if (list.length) setVid(list[0].id)
+    }).catch(() => notify('err', t('error.network')))
+  }, [t])
+
+  return (
+    <div>
+      <h1>{t('maintenance.title')}</h1>
+      <div className="card">
+        <label>{t('vehicles.title')}
+          <select value={vid} onChange={(e) => setVid(e.target.value)}>
+            {vehicles.map((v) => <option key={v.id} value={v.id}>{v.brand} {v.model}</option>)}
+          </select>
+        </label>
+        {' '}
+        <button className={tab === 'record' ? 'primary' : ''}
+          onClick={() => setTab('record')}>{t('maintenance.tab.record')}</button>
+        {' '}
+        <button className={tab === 'rules' ? 'primary' : ''}
+          onClick={() => setTab('rules')}>{t('maintenance.tab.rules')}</button>
+      </div>
+      {vid && (tab === 'record'
+        ? <RecordTab vid={vid} />
+        : <RulesTab vid={vid} />)}
+    </div>
+  )
+}
+
+function RecordTab({ vid }: { vid: string }) {
+  const { t } = useI18n()
+  const { canEdit } = useAuth()
   const [records, setRecords] = useState<MaintenanceRecord[]>([])
   const n0 = new Date()
   const p0 = (x: number) => String(x).padStart(2, '0')
@@ -30,22 +71,13 @@ export default function Maintenance() {
   const [attachmentName, setAttachmentName] = useState('')
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    vehicleApi.list().then((list) => {
-      setVehicles(list)
-      if (list.length) setVid(list[0].id)
-    }).catch(() => setError(t('error.network')))
-  }, [t])
-
   const load = useCallback(() => {
-    if (!vid) return
     maintenanceApi.list(vid).then(setRecords).catch(() => setError(t('error.network')))
   }, [vid, t])
   useEffect(load, [load])
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!vid) return
     if (!item.trim()) {
       notify('err', t('error.validation')); return
     }
@@ -76,23 +108,12 @@ export default function Maintenance() {
       setAttachmentId(null); setAttachmentName('')
       load()
     } catch (err) {
-      notify('err', err instanceof ApiError
-        ? (t(`error.${err.code}`) !== `error.${err.code}` ? t(`error.${err.code}`) : err.code)
-        : t('error.network'))
+      notify('err', errText(err, t))
     }
   }
 
   return (
     <div>
-      <h1>{t('maintenance.title')}</h1>
-      <div className="card">
-        <label>{t('vehicles.title')}
-          <select value={vid} onChange={(e) => { setVid(e.target.value); setAttachmentId(null); setAttachmentName('') }}>
-            {vehicles.map((v) => <option key={v.id} value={v.id}>{v.brand} {v.model}</option>)}
-          </select>
-        </label>
-      </div>
-
       {canEdit && (
         <form className="card form-grid edit-only" onSubmit={submit}>
           <label>{t('maintenance.recordDate')}
@@ -157,6 +178,167 @@ export default function Maintenance() {
                     <td>{r.odometer !== null ? `${r.odometer.toLocaleString()} km` : ''}</td>
                     <td>{fmtAmount(r.amount_cents)}</td>
                     <td>{r.notes ?? ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function RulesTab({ vid }: { vid: string }) {
+  const { t } = useI18n()
+  const { canEdit } = useAuth()
+  const [rules, setRules] = useState<MaintenanceRule[]>([])
+  const [item, setItem] = useState('')
+  const [days, setDays] = useState('')
+  const [km, setKm] = useState('')
+  const [lead, setLead] = useState('30')
+  const [editing, setEditing] = useState<string | null>(null)
+  const [eItem, setEItem] = useState('')
+  const [eDays, setEDays] = useState('')
+  const [eKm, setEKm] = useState('')
+  const [eLead, setELead] = useState('')
+
+  const load = useCallback(() => {
+    rulesApi.list(vid).then(setRules).catch(() => notify('err', t('error.network')))
+  }, [vid, t])
+  useEffect(load, [load])
+
+  const parseIntOrNull = (s: string): number | null =>
+    s.trim() === '' ? null : Number(s)
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const d = parseIntOrNull(days)
+    const k = parseIntOrNull(km)
+    const l = parseIntOrNull(lead)
+    if (!item.trim() || (d === null && k === null) ||
+        (d !== null && (!Number.isInteger(d) || d <= 0)) ||
+        (k !== null && (!Number.isInteger(k) || k <= 0)) ||
+        (l !== null && (!Number.isInteger(l) || l < 0))) {
+      notify('err', t('error.validation')); return
+    }
+    try {
+      await rulesApi.create(vid, {
+        item: item.trim(), interval_days: d, interval_km: k,
+        lead_days: l ?? 30,
+      })
+      notify('ok', t('notify.saved'))
+      setItem(''); setDays(''); setKm('')
+      load()
+    } catch (err) {
+      notify('err', errText(err, t))
+    }
+  }
+
+  const startEdit = (r: MaintenanceRule) => {
+    setEditing(r.id)
+    setEItem(r.item)
+    setEDays(r.interval_days !== null ? String(r.interval_days) : '')
+    setEKm(r.interval_km !== null ? String(r.interval_km) : '')
+    setELead(r.lead_days !== null ? String(r.lead_days) : '')
+  }
+
+  const saveEdit = async (ruleId: string) => {
+    const d = parseIntOrNull(eDays)
+    const k = parseIntOrNull(eKm)
+    const l = parseIntOrNull(eLead)
+    if (!eItem.trim() || (d === null && k === null) ||
+        (d !== null && (!Number.isInteger(d) || d <= 0)) ||
+        (k !== null && (!Number.isInteger(k) || k <= 0)) ||
+        (l !== null && (!Number.isInteger(l) || l < 0))) {
+      notify('err', t('error.validation')); return
+    }
+    try {
+      await rulesApi.update(vid, ruleId, {
+        item: eItem.trim(), interval_days: d, interval_km: k,
+        lead_days: l ?? 30,
+      })
+      notify('ok', t('notify.saved'))
+      setEditing(null)
+      load()
+    } catch (err) {
+      notify('err', errText(err, t))
+    }
+  }
+
+  const remove = async (ruleId: string) => {
+    if (!window.confirm(t('maintenance.rules.confirmDelete'))) return
+    try {
+      await rulesApi.remove(vid, ruleId)
+      notify('ok', t('notify.saved'))
+      load()
+    } catch (err) {
+      notify('err', errText(err, t))
+    }
+  }
+
+  return (
+    <div>
+      {canEdit && (
+        <form className="card form-grid edit-only" onSubmit={submit}>
+          <label>{t('maintenance.rules.item')}
+            <input value={item} onChange={(e) => setItem(e.target.value)} required />
+          </label>
+          <label>{t('maintenance.rules.days')}
+            <input type="number" min="1" value={days} onChange={(e) => setDays(e.target.value)}
+              placeholder={t('common.optional')} />
+          </label>
+          <label>{t('maintenance.rules.km')}
+            <input type="number" min="1" value={km} onChange={(e) => setKm(e.target.value)}
+              placeholder={t('common.optional')} />
+          </label>
+          <label>{t('maintenance.rules.lead')}
+            <input type="number" min="0" value={lead} onChange={(e) => setLead(e.target.value)} />
+          </label>
+          <div className="wide form-actions">
+            <button className="primary" type="submit">{t('maintenance.rules.add')}</button>
+            <span className="hint">{t('maintenance.rules.hint')}</span>
+          </div>
+        </form>
+      )}
+
+      <div className="card">
+        {rules.length === 0 ? <p className="muted">{t('maintenance.rules.empty')}</p> : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('maintenance.rules.item')}</th>
+                  <th>{t('maintenance.rules.days')}</th>
+                  <th>{t('maintenance.rules.km')}</th>
+                  <th>{t('maintenance.rules.lead')}</th>
+                  {canEdit && <th></th>}
+                </tr>
+              </thead>
+              <tbody>
+                {rules.map((r) => editing === r.id ? (
+                  <tr key={r.id}>
+                    <td><input value={eItem} onChange={(e) => setEItem(e.target.value)} /></td>
+                    <td><input type="number" min="1" value={eDays} onChange={(e) => setEDays(e.target.value)} /></td>
+                    <td><input type="number" min="1" value={eKm} onChange={(e) => setEKm(e.target.value)} /></td>
+                    <td><input type="number" min="0" value={eLead} onChange={(e) => setELead(e.target.value)} /></td>
+                    <td>
+                      <button className="primary" onClick={() => saveEdit(r.id)}>{t('common.save')}</button>{' '}
+                      <button onClick={() => setEditing(null)}>{t('common.cancel')}</button>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={r.id}>
+                    <td>{r.item}</td>
+                    <td>{r.interval_days !== null ? t('maintenance.rules.everyDays').replace('{n}', String(r.interval_days)) : '—'}</td>
+                    <td>{r.interval_km !== null ? t('maintenance.rules.everyKm').replace('{n}', r.interval_km.toLocaleString()) : '—'}</td>
+                    <td>{r.lead_days ?? 30}</td>
+                    {canEdit && (
+                      <td>
+                        <button onClick={() => startEdit(r)}>{t('common.edit')}</button>{' '}
+                        <button onClick={() => remove(r.id)}>{t('common.delete')}</button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

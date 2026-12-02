@@ -489,5 +489,17 @@
   "overview.activityType.accident": "Accident",
   "overview.activityType.inspection": "Inspection",
   "overview.activityType.misc": "Misc",
-  "overview.alert.faultCount": "{n} open fault(s)"
+  "overview.alert.faultCount": "{n} open fault(s)",
+  "maintenance.tab.record": "Records",
+  "maintenance.tab.rules": "Intervals",
+  "maintenance.rules.item": "Item",
+  "maintenance.rules.days": "Every N days",
+  "maintenance.rules.km": "Every N km",
+  "maintenance.rules.lead": "Lead (days)",
+  "maintenance.rules.add": "Add rule",
+  "maintenance.rules.empty": "No maintenance interval set",
+  "maintenance.rules.hint": "Rule item must match the record item exactly to anchor; deleting a rule resets overview maintenance state to \"not set\".",
+  "maintenance.rules.confirmDelete": "Delete this maintenance interval rule?",
+  "maintenance.rules.everyDays": "Every {n} days",
+  "maintenance.rules.everyKm": "Every {n} km"
 }

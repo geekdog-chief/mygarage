@@ -80,12 +80,13 @@ class ReminderTests(unittest.TestCase):
             "item": "X", "interval_days": 100})
         self.assertEqual(r.status_code, 404)
 
-    def test_rule_405_locked(self):
-        self.assertEqual(self.client.put(
+    def test_rule_unknown_id_404(self):
+        """规则可编辑（2026-12-03 用户批准解除追加锁定）；未知 id → 404。"""
+        self.assertEqual(self.client.patch(
             f"/api/vehicles/{self.vid}/rules/x",
-            json={"item": "X"}).status_code, 405)
+            json={"item": "X"}).status_code, 404)
         self.assertEqual(self.client.delete(
-            f"/api/vehicles/{self.vid}/rules/x").status_code, 405)
+            f"/api/vehicles/{self.vid}/rules/x").status_code, 404)
 
     def test_rule_inactive_vehicle_409(self):
         self.client.post(f"/api/vehicles/{self.vid}/disposal",

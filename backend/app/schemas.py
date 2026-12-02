@@ -354,6 +354,28 @@ class MaintenanceRuleIn(BaseModel):
         return v
 
 
+class MaintenanceRulePatch(BaseModel):
+    """保养规则修改：全部可选，但修改后仍须至少保留一个条件。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item: str | None = None
+    interval_days: int | None = None
+    interval_km: int | None = None
+    lead_days: int | None = None
+    notes: str | None = None
+
+    @field_validator("item")
+    @classmethod
+    def _item_not_blank(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            raise ValueError("blank")
+        return v
+
+
 class ReminderPatchIn(BaseModel):
     """提醒状态更新：已读/延后/已完成。延后必须带日期；非法跃迁 422。"""
 

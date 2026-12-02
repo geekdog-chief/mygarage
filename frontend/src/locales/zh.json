@@ -489,5 +489,17 @@
   "overview.activityType.accident": "事故",
   "overview.activityType.inspection": "年检",
   "overview.activityType.misc": "其他费用",
-  "overview.alert.faultCount": "{n} 个未解决故障"
+  "overview.alert.faultCount": "{n} 个未解决故障",
+  "maintenance.tab.record": "记录",
+  "maintenance.tab.rules": "周期",
+  "maintenance.rules.item": "保养项目",
+  "maintenance.rules.days": "每 N 天",
+  "maintenance.rules.km": "每 N km",
+  "maintenance.rules.lead": "提前提醒(天)",
+  "maintenance.rules.add": "添加规则",
+  "maintenance.rules.empty": "未设置保养周期",
+  "maintenance.rules.hint": "项目名与保养记录的项目一致才构成锚点；删除规则后总览保养状态退回“未设置”。",
+  "maintenance.rules.confirmDelete": "确定删除该保养周期规则？",
+  "maintenance.rules.everyDays": "每 {n} 天",
+  "maintenance.rules.everyKm": "每 {n} km"
 }

@@ -52,6 +52,8 @@
 - 基准备注：GitHub 仓库已包含维修模块代码（12-01 push）。Repairs.tsx 审计 P2×3 已整改：切车全量重置（date+selFaults+附件+表单）、effect 级 cancelled 竞态保护、提交/附件上传 vidRef 竞态标记（完成时校验车未切走才刷新重置）。
 - **车辆状态总览模块完成（2026-12-03）**：spec 四阶段落地。后端新 `routers/overview.py`（GET /api/overview 全局汇总+异常四级分级、GET /api/overview/{vehicle_id} 单车详情），纯只读零迁移不写表不标脏；前端 `pages/Overview.tsx` 替换 `/`（原 Home 两卡由 /finance、/reminders 承接，Home.tsx 已删）+ `pages/VehicleOverview.tsx`（/overview/:id），zh/en 各 70 键。用户裁决：保险险种=文本("交强"/"商业")+价格双重验证（唯一最低价<次低×0.7=交强险推断；矛盾/单条/无价=unknown 绝不硬归类）；全局异常独立只读计算，reminders 引擎不动；车辆名=品牌+型号组合；处置车全列但不产生异常；年检费用不显示（spec 3.5 该项豁免，inspection 表无金额列）。回归 309/309；tsc/build 0 错误；E2E 截图 6 张（桌面/手机/空态/详情）见交付包 e2e-evidence/。
 - **基线测试时间炸弹修复（2026-12-03）**：test_backup/test_phase7/test_security_rectify/test_transactions 共 6 处能源造数写"今天 08:00"，零点至早 8 点间跑回归必挂（future_time_not_allowed 422 → 自动流水缺失），已改"昨天 08:00"并补 timedelta 导入。教训：测试造数时间一律相对昨天，禁止"今天+固定时刻"。
+
+- **保养周期管理模块完成（2026-12-03）**：用户发现周期规则只有 API 无 UI（rulesApi 定义后零页面调用）。已补：rules.py 新增 PATCH/DELETE（部分更新；改后须至少保留一个条件否则 422；空 PATCH 400；处置车 409），Maintenance.tsx 改"记录/周期"双标签（添加/行内编辑/删除确认，表单校验正整数与双条件至少填一），zh/en 各 12 键。**设计变更（用户批准）：保养规则原追加式锁定（PUT/DELETE 显式 405，test_reminders 405 用例即锁），本次解除可改删**；test_rule_405_locked 改为未知 id→404。test_rules.py 新增 15 用例（含标脏锚定与总览联动）。**顺手修缺陷**：规则创建原走只读连接不标脏（改周期不触发自动备份），已切 get_db_w。回归 324/324，tsc/build 0 错误，E2E 截图 rules_tab/rules_edit 见 e2e-evidence/。
 ## 本地 AI 环境（用户实机核验，2026-11-28）
 - Ollama 0.40.18 @ http://127.0.0.1:11434；模型 gemma4:latest（6.6G，默认）、gemma4:12b（8G）。
 - 视觉能力实测通过（地图识别）。已知：经第三方聊天界面会问出日语 → 接入时提示词必须固定简体中文 + 结构化 JSON。
