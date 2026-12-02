@@ -71,3 +71,5 @@
 
 ## 开工指令模板（新窗口第一步）
 用户说"开工模块 X"时：①读 docs/spec-v1.0.md 对应章节；②追加迁移（只 ALTER/CREATE 新表）；③后端 API+测试；④前端页面+导航+i18n 中英；⑤tsc+构建+E2E；⑥打 zip 交付并更新本文件进度段。
+- **保养记录纠错编辑完成（2026-12-03）**：**重大设计变更——保养记录追加式锁定经用户批准解除**（原 PUT/DELETE 显式 405）。PATCH /api/vehicles/{vid}/maintenance/{rid} 可改日期/里程/项目/金额/备注/附件：每次修改逐字段写 edit_audits 审计（v19 建表，旧值 JSON 留痕），金额变动同事务联动镜像流水（改值调整/清空删除/补录生成），幂等（同值无操作），处置车 409，未来日期 422，仍无删除端点。v20 给 maintenance_records 加 edited_at 列。前端记录表行内编辑（编辑过的行带 * 角标），VehicleOverview 保养区补渲染到期里程。顺手修缺陷：GET 保养列表原误用写连接会标脏，已切只读。test_maintenance_edit.py 14 用例（审计/金额三态/幂等/总览锚点联动 85500）。回归 338/338，tsc/build 0 错误，E2E 截图 edit_before/edit_after2/edit_overview 见 e2e-evidence/。
+

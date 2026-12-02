@@ -354,6 +354,29 @@ class MaintenanceRuleIn(BaseModel):
         return v
 
 
+class MaintenanceRecordPatch(BaseModel):
+    """保养记录纠错编辑（2026-12-03 用户批准，仅限保养记录）。
+    全字段可选；每次修改写 edit_audits 审计；金额变动联动镜像流水。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    record_date: date | None = None
+    odometer: int | None = None
+    item: str | None = None
+    amount_cents: int | None = None
+    notes: str | None = None
+    attachment_id: str | None = None
+
+    @field_validator("item")
+    @classmethod
+    def _item_not_blank(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            raise ValueError("blank")
+        return v
+
 class MaintenanceRulePatch(BaseModel):
     """保养规则修改：全部可选，但修改后仍须至少保留一个条件。"""
 

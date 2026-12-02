@@ -70,32 +70,38 @@ function RecordTab({ vid }: { vid: string }) {
   const [attachmentId, setAttachmentId] = useState<string | null>(null)
   const [attachmentName, setAttachmentName] = useState('')
   const [error, setError] = useState('')
+  const [editing, setEditing] = useState<string | null>(null)
+  const [eDate, setEDate] = useState('')
+  const [eOdo, setEOdo] = useState('')
+  const [eItem, setEItem] = useState('')
+  const [eAmount, setEAmount] = useState('')
+  const [eNotes, setENotes] = useState('')
 
   const load = useCallback(() => {
     maintenanceApi.list(vid).then(setRecords).catch(() => setError(t('error.network')))
   }, [vid, t])
   useEffect(load, [load])
 
+  const parseOdo = (s: string): number | null | false => {
+    if (s.trim() === '') return null
+    const v = Number(s)
+    return Number.isInteger(v) && v >= 0 ? v : false
+  }
+  const parseAmount = (s: string): number | null | false => {
+    if (s.trim() === '') return null
+    const yuan = Number(s)
+    return Number.isFinite(yuan) && yuan >= 0 ? Math.round(yuan * 100) : false
+  }
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!item.trim()) {
       notify('err', t('error.validation')); return
     }
-    let odometer: number | null = null
-    if (odo.trim() !== '') {
-      const v = Number(odo)
-      if (!Number.isInteger(v) || v < 0) {
-        notify('err', t('error.validation')); return
-      }
-      odometer = v
-    }
-    let amountCents: number | null = null
-    if (amount.trim() !== '') {
-      const yuan = Number(amount)
-      if (!Number.isFinite(yuan) || yuan < 0) {
-        notify('err', t('error.validation')); return
-      }
-      amountCents = Math.round(yuan * 100)
+    const odometer = parseOdo(odo)
+    const amountCents = parseAmount(amount)
+    if (odometer === false || amountCents === false) {
+      notify('err', t('error.validation')); return
     }
     try {
       await maintenanceApi.create(vid, {
@@ -106,6 +112,35 @@ function RecordTab({ vid }: { vid: string }) {
       notify('ok', t('notify.saved'))
       setOdo(''); setItem(''); setAmount(''); setNotes('')
       setAttachmentId(null); setAttachmentName('')
+      load()
+    } catch (err) {
+      notify('err', errText(err, t))
+    }
+  }
+
+  const startEdit = (r: MaintenanceRecord) => {
+    setEditing(r.id)
+    setEDate(r.record_date)
+    setEOdo(r.odometer !== null ? String(r.odometer) : '')
+    setEItem(r.item)
+    setEAmount(r.amount_cents !== null ? (r.amount_cents / 100).toString() : '')
+    setENotes(r.notes ?? '')
+  }
+
+  const saveEdit = async (rid: string) => {
+    if (!eItem.trim()) { notify('err', t('error.validation')); return }
+    const odometer = parseOdo(eOdo)
+    const amountCents = parseAmount(eAmount)
+    if (odometer === false || amountCents === false) {
+      notify('err', t('error.validation')); return
+    }
+    try {
+      await maintenanceApi.update(vid, rid, {
+        record_date: eDate, odometer, item: eItem.trim(),
+        amount_cents: amountCents, notes: eNotes.trim() || null,
+      })
+      notify('ok', t('notify.saved'))
+      setEditing(null)
       load()
     } catch (err) {
       notify('err', errText(err, t))
@@ -168,16 +203,35 @@ function RecordTab({ vid }: { vid: string }) {
                   <th>{t('maintenance.recordDate')}</th><th>{t('maintenance.item')}</th>
                   <th>{t('maintenance.odometer')}</th><th>{t('maintenance.amount')}</th>
                   <th>{t('common.notes')}</th>
+                  {canEdit && <th></th>}
                 </tr>
               </thead>
               <tbody>
-                {records.map((r) => (
+                {records.map((r) => editing === r.id ? (
                   <tr key={r.id}>
-                    <td>{r.record_date}</td>
+                    <td><input type="date" value={eDate} max={today}
+                      onChange={(e) => setEDate(e.target.value)} /></td>
+                    <td><input value={eItem} onChange={(e) => setEItem(e.target.value)} /></td>
+                    <td><input type="number" min="0" value={eOdo}
+                      onChange={(e) => setEOdo(e.target.value)} /></td>
+                    <td><input type="number" min="0" step="0.01" value={eAmount}
+                      onChange={(e) => setEAmount(e.target.value)} /></td>
+                    <td><input value={eNotes} onChange={(e) => setENotes(e.target.value)} /></td>
+                    <td>
+                      <button className="primary" onClick={() => saveEdit(r.id)}>{t('common.save')}</button>{' '}
+                      <button onClick={() => setEditing(null)}>{t('common.cancel')}</button>
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={r.id}>
+                    <td>{r.record_date}{r.edited_at && <span className="muted"> *</span>}</td>
                     <td>{r.item}</td>
                     <td>{r.odometer !== null ? `${r.odometer.toLocaleString()} km` : ''}</td>
                     <td>{fmtAmount(r.amount_cents)}</td>
                     <td>{r.notes ?? ''}</td>
+                    {canEdit && (
+                      <td><button onClick={() => startEdit(r)}>{t('common.edit')}</button></td>
+                    )}
                   </tr>
                 ))}
               </tbody>

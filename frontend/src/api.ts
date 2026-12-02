@@ -192,6 +192,7 @@ export interface MaintenanceRecord {
   attachment_id: string | null
   notes: string | null
   created_at: string
+  edited_at: string | null
 }
 
 export const maintenanceApi = {
@@ -200,6 +201,10 @@ export const maintenanceApi = {
   create: (vehicleId: string, body: Record<string, unknown>) =>
     api<MaintenanceRecord>(`/api/vehicles/${vehicleId}/maintenance`,
       { method: 'POST', body: JSON.stringify(body) }),
+  update: (vehicleId: string, recordId: string,
+           body: Record<string, unknown>) =>
+    api<MaintenanceRecord>(`/api/vehicles/${vehicleId}/maintenance/${recordId}`,
+      { method: 'PATCH', body: JSON.stringify(body) }),
 }
 
 export type FaultSeverity = 'low' | 'medium' | 'high' | 'critical'

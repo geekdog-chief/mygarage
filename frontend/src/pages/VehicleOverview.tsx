@@ -127,6 +127,8 @@ export default function VehicleOverview() {
                 ) : (
                   <span className="muted">
                     {r.due_date && <> · {daysText(r.remaining_days, t)}</>}
+                    {r.due_odometer != null &&
+                      <> · {t('overview.dueOdometer').replace('{n}', r.due_odometer.toLocaleString())}</>}
                     {r.remaining_km != null &&
                       <> · {t('overview.kmLeft').replace('{n}', r.remaining_km.toLocaleString())}</>}
                     {r.state === 'no_data' && <> · {t('overview.state.no_data')}</>}

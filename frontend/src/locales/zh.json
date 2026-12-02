@@ -501,5 +501,14 @@
   "maintenance.rules.hint": "项目名与保养记录的项目一致才构成锚点；删除规则后总览保养状态退回“未设置”。",
   "maintenance.rules.confirmDelete": "确定删除该保养周期规则？",
   "maintenance.rules.everyDays": "每 {n} 天",
-  "maintenance.rules.everyKm": "每 {n} km"
+  "maintenance.rules.everyKm": "每 {n} km",
+  "ai.forceConfirm": "相同单据已导入过。强制写入将再记一笔（可能重复记账），确定继续？",
+  "ai.forceSubmit": "强制写入",
+  "ai.needResult": "请选择年检结果（合格/不合格）",
+  "ai.needSource": "请选择该零部件对应的保养或维修记录",
+  "ai.sourceRecord": "来源记录",
+  "ai.srcMaintenance": "保养记录",
+  "ai.srcRepair": "维修记录",
+  "maintenance.edited": "已编辑（带审计留痕）",
+  "overview.dueOdometer": "到期里程 {n} km"
 }

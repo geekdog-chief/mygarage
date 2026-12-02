@@ -379,3 +379,19 @@ CREATE TABLE IF NOT EXISTS backup_events (
   created_at TEXT NOT NULL
 );
 """))
+
+MIGRATIONS.append((19, """
+CREATE TABLE IF NOT EXISTS edit_audits (
+  id TEXT PRIMARY KEY,
+  table_name TEXT NOT NULL,
+  record_id TEXT NOT NULL,
+  field_name TEXT NOT NULL,
+  old_value TEXT,
+  new_value TEXT,
+  edited_at TEXT NOT NULL
+);
+"""))
+
+MIGRATIONS.append((20, """
+ALTER TABLE maintenance_records ADD COLUMN edited_at TEXT
+"""))

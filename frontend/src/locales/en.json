@@ -501,5 +501,14 @@
   "maintenance.rules.hint": "Rule item must match the record item exactly to anchor; deleting a rule resets overview maintenance state to \"not set\".",
   "maintenance.rules.confirmDelete": "Delete this maintenance interval rule?",
   "maintenance.rules.everyDays": "Every {n} days",
-  "maintenance.rules.everyKm": "Every {n} km"
+  "maintenance.rules.everyKm": "Every {n} km",
+  "ai.forceConfirm": "This document was already imported. Forcing will create another entry (possible duplicate). Continue?",
+  "ai.forceSubmit": "Force write",
+  "ai.needResult": "Select inspection result (pass/fail)",
+  "ai.needSource": "Select the maintenance or repair record for this part",
+  "ai.sourceRecord": "Source record",
+  "ai.srcMaintenance": "Maintenance",
+  "ai.srcRepair": "Repair",
+  "maintenance.edited": "edited (audit trail)",
+  "overview.dueOdometer": "due at {n} km"
 }
