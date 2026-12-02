@@ -122,8 +122,12 @@ class VehicleTests(ApiTestBase):
 
     def test_status_flow(self):
         vid = self._create(brand="C", model="M3").json()["id"]
+        # 审计整改：sold 只能经处置模块（/status 已 409）
         r = self.client.post(f"/api/vehicles/{vid}/status", json={"status": "sold"})
-        self.assertIsNotNone(r.json()["disposed_at"])
+        self.assertEqual(r.status_code, 409)
+        r = self.client.post(f"/api/vehicles/{vid}/disposal", json={"disposal_date": "2026-11-01", "method": "sold", "price_cents": 50000, "party": "x"})
+        self.assertEqual(r.status_code, 201, r.text)
+        self.assertIsNotNone(self.client.get(f"/api/vehicles/{vid}").json()["disposed_at"])
         r = self.client.post(f"/api/vehicles/{vid}/status", json={"status": "active"})
         self.assertIsNone(r.json()["disposed_at"])
         r = self.client.post(f"/api/vehicles/{vid}/status", json={"status": "removed"})

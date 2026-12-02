@@ -146,6 +146,6 @@ class DisposalTests(unittest.TestCase):
         self.assertEqual(r.status_code, 404)
 
     def test_disposal_of_nonactive_rejected(self):
-        self.client.post(f"/api/vehicles/{self.vid}/status", json={"status": "sold"})
+        self.client.post(f"/api/vehicles/{self.vid}/disposal", json={"disposal_date": "2026-11-01", "method": "sold", "price_cents": 50000, "party": "x"})
         r = self._dispose()
         self.assertEqual(r.status_code, 409)

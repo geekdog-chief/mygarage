@@ -28,7 +28,14 @@ router = APIRouter(prefix="/attachments", tags=["attachments"])
 
 
 def get_db(request: Request):
+    # 只读连接：GET 端点不得标记脏（审计 P2-5）
     with db_session(request.app.state.paths) as conn:
+        yield conn
+
+
+def get_db_w(request: Request):
+    # 写连接：提交后标记脏（触发自动备份）
+    with db_session(request.app.state.paths, for_write=True) as conn:
         yield conn
 
 
@@ -110,7 +117,7 @@ def upload_attachment(body: AttachmentIn, request: Request,
 
 
 @router.get("/{attachment_id}")
-def get_attachment(attachment_id: str, conn: sqlite3.Connection = Depends(get_db)):
+def get_attachment(attachment_id: str, conn: sqlite3.Connection = Depends(get_db_w)):
     return _row_to_dict(_get_row_or_404(conn, attachment_id))
 
 

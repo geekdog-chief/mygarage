@@ -35,6 +35,9 @@ import webbrowser
 import uvicorn
 
 from app import auth, config
+import atexit
+
+from app import backup
 from app.main import create_app
 
 
@@ -46,6 +49,8 @@ def main() -> None:
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(2)
     app = create_app(paths)
+    backup.start_auto_worker(paths)
+    atexit.register(backup.stop_auto_worker)
     url = f"http://127.0.0.1:{config.port()}"
     print(f"MyGarage {config.APP_VERSION}")
     print(f"data dir : {paths['root']}")

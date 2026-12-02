@@ -18,7 +18,7 @@ COLUMNS = ("id, vehicle_id, inspect_date, result, next_date, "
 
 
 def get_db(request: Request):
-    with db_session(request.app.state.paths) as conn:
+    with db_session(request.app.state.paths, for_write=True) as conn:
         yield conn
 
 

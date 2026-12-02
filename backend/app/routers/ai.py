@@ -22,7 +22,14 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 
 
 def get_db(request: Request):
+    # 只读连接：GET 端点不得标记脏（审计 P2-5）
     with db_session(request.app.state.paths) as conn:
+        yield conn
+
+
+def get_db_w(request: Request):
+    # 写连接：提交后标记脏（触发自动备份）
+    with db_session(request.app.state.paths, for_write=True) as conn:
         yield conn
 
 
@@ -125,7 +132,7 @@ def recognize_batch(body: AiBatchIn, request: Request,
 
 
 @router.get("/imports")
-def list_imports(conn: sqlite3.Connection = Depends(get_db)):
+def list_imports(conn: sqlite3.Connection = Depends(get_db_w)):
     rows = conn.execute(
         "SELECT i.id, i.doc_type, i.attachment_id, i.status, i.candidates_json, "
         "i.error, i.created_at, i.resolved_at, a.original_name "
@@ -221,6 +228,6 @@ def commit_import(import_id: str, body: AiCommitIn, request: Request,
 
 
 @router.get("/config")
-def ai_config(conn: sqlite3.Connection = Depends(get_db)):
+def ai_config(conn: sqlite3.Connection = Depends(get_db_w)):
     """识别配置（配置位，不写死；密码等敏感项永不经过此端点）。"""
     return ai.get_settings(conn)

@@ -429,7 +429,7 @@ export const transactionApi = {
       by_category: { category: string; expense_cents: number; income_cents: number }[]
       by_vehicle: { vehicle_id: string; expense_cents: number; income_cents: number }[]
       lifecycle: { expense_cents: number; income_cents: number; net_cents: number }
-      coverage: { txn_count: number; first_date: string | null; last_date: string | null }
+      coverage: { txn_count: number; first_date: string | null; last_date: string | null; incomplete: boolean; missing_purchase_vehicle_ids: string[]; vehicles_with_unknown_cost_fields: number }
     }>('/api/transactions/summary'),
 }
 

@@ -18,7 +18,14 @@ COLUMNS = ("id, vehicle_id, txn_date, direction, category, "
 
 
 def get_db(request: Request):
+    # 只读连接：GET 端点不得标记脏（审计 P2-5）
     with db_session(request.app.state.paths) as conn:
+        yield conn
+
+
+def get_db_w(request: Request):
+    # 写连接：提交后标记脏（触发自动备份）
+    with db_session(request.app.state.paths, for_write=True) as conn:
         yield conn
 
 
@@ -81,7 +88,7 @@ def create_transaction(body: TransactionIn, request: Request,
 
 
 @router.get("/summary")
-def summary(conn: sqlite3.Connection = Depends(get_db)):
+def summary(conn: sqlite3.Connection = Depends(get_db_w)):
     """四口径汇总 + 数据覆盖说明（spec 十四：数据不完整必须显示统计限制）。"""
     rows = conn.execute(
         f"SELECT {COLUMNS} FROM transactions ORDER BY txn_date").fetchall()
@@ -104,6 +111,22 @@ def summary(conn: sqlite3.Connection = Depends(get_db)):
             total_expense += d["amount_cents"]
         else:
             total_income += d["amount_cents"]
+    # 审计整改：识别未知数据——有业务记录但无购车流水（成本未进账本）的车辆清单，
+    # 以及全库未知计数；不完整账本不得呈现为完整结果
+    biz_vehicles = {r["vehicle_id"] for r in conn.execute(
+        "SELECT DISTINCT vehicle_id FROM energy_records UNION "
+        "SELECT DISTINCT vehicle_id FROM maintenance_records UNION "
+        "SELECT DISTINCT vehicle_id FROM repair_records UNION "
+        "SELECT DISTINCT vehicle_id FROM insurance_records").fetchall()}
+    purchase_vehicles = {r["vehicle_id"] for r in conn.execute(
+        "SELECT DISTINCT vehicle_id FROM transactions "
+        "WHERE category = 'purchase'").fetchall()}
+    missing_purchase = sorted(biz_vehicles - purchase_vehicles)
+    unknown_cost_fields = conn.execute(
+        "SELECT COUNT(*) AS c FROM vehicles WHERE "
+        "base_price_cents IS NULL AND purchase_tax_cents IS NULL AND "
+        "registration_fee_cents IS NULL AND first_year_insurance_cents IS NULL AND "
+        "options_accessories_cents IS NULL AND loan_interest_cents IS NULL").fetchone()["c"]
     return {
         "by_year": [{"year": k, **v} for k, v in sorted(by_year.items())],
         "by_category": [{"category": k, **v} for k, v in sorted(by_category.items())],
@@ -117,5 +140,8 @@ def summary(conn: sqlite3.Connection = Depends(get_db)):
             "txn_count": len(rows),
             "first_date": rows[0]["txn_date"] if rows else None,
             "last_date": rows[-1]["txn_date"] if rows else None,
+            "incomplete": bool(missing_purchase or unknown_cost_fields),
+            "missing_purchase_vehicle_ids": missing_purchase,
+            "vehicles_with_unknown_cost_fields": unknown_cost_fields,
         },
     }

@@ -21,7 +21,7 @@ LOG_COLUMNS = ("id, vehicle_id, record_date, odometer, source, "
 
 
 def get_db(request: Request):
-    with db_session(request.app.state.paths) as conn:
+    with db_session(request.app.state.paths, for_write=True) as conn:
         yield conn
 
 

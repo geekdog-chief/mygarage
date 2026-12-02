@@ -54,13 +54,15 @@ def init_db(db_file) -> None:
 
 
 @contextmanager
-def db_session(paths: dict):
+def db_session(paths: dict, for_write: bool = False):
+    """for_write=True 才标记脏（触发自动备份）；只读 GET 默认不脏（审计 P2-5）。"""
     with DB_LOCK:
         conn = connect(paths["database"] / "mygarage.db")
         try:
             yield conn
             conn.commit()
-            mark_dirty()
+            if for_write:
+                mark_dirty()
         except Exception:
             conn.rollback()
             raise

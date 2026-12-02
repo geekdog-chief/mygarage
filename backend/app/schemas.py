@@ -314,11 +314,14 @@ class TransactionIn(BaseModel):
     @field_validator("category")
     @classmethod
     def _category_matches_direction(cls, v: str, info) -> str:
+        # 审计整改：手工流水只允许杂费/其他/其他收入——purchase/energy/
+        # maintenance/repair/insurance/inspection/sale/scrap 全部由业务模块
+        # 自动生成，手工录入即重复记账（422 拦截）
         d = info.data.get("direction")
-        if d == "expense" and v not in EXPENSE_CATEGORIES:
-            raise ValueError("not_an_expense_category")
-        if d == "income" and v not in INCOME_CATEGORIES:
-            raise ValueError("not_an_income_category")
+        if d == "expense" and v not in {"misc", "other"}:
+            raise ValueError("auto_category_forbidden")
+        if d == "income" and v != "other_income":
+            raise ValueError("auto_category_forbidden")
         return v
 
 

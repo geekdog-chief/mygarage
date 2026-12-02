@@ -25,7 +25,7 @@ STATUS_BY_METHOD = {"sold": "sold", "scrapped": "scrapped"}
 
 
 def get_db(request: Request):
-    with db_session(request.app.state.paths) as conn:
+    with db_session(request.app.state.paths, for_write=True) as conn:
         yield conn
 
 

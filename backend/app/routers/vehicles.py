@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from .. import config
 from ..db import db_session
+from ..routers.transactions import create_txn
 from ..auth import require_write
 from ..schemas import StatusIn, VehicleIn, VehiclePatch
 
@@ -34,7 +35,14 @@ VEHICLE_COLUMNS = (
 
 
 def get_db(request: Request):
+    # 只读连接：GET 端点不得标记脏（审计 P2-5）
     with db_session(request.app.state.paths) as conn:
+        yield conn
+
+
+def get_db_w(request: Request):
+    # 写连接：提交后标记脏（触发自动备份）
+    with db_session(request.app.state.paths, for_write=True) as conn:
         yield conn
 
 
@@ -89,7 +97,7 @@ def list_vehicles(
 
 
 @router.post("", status_code=201)
-def create_vehicle(body: VehicleIn, _w=Depends(require_write), conn: sqlite3.Connection = Depends(get_db)):
+def create_vehicle(body: VehicleIn, _w=Depends(require_write), conn: sqlite3.Connection = Depends(get_db_w)):
     _check_photo_ref(conn, body.photo_attachment_id)
     vehicle_id = str(uuid.uuid4())
     now = _now()
@@ -108,11 +116,18 @@ def create_vehicle(body: VehicleIn, _w=Depends(require_write), conn: sqlite3.Con
             data["photo_attachment_id"], data["notes"], now, now,
         ),
     )
+    # 审计整改：购车成本合计进账本（purchase 类），金额>0 才记账（整数分）
+    cost_sum = sum(data[k] or 0 for k in COST_FIELDS)
+    if cost_sum > 0:
+        create_txn(conn, vehicle_id,
+                   data["purchase_date"] or now[:10],
+                   "expense", "purchase", cost_sum,
+                   "vehicles", vehicle_id, "购车成本合计")
     return _get_vehicle_or_404(conn, vehicle_id)
 
 
 @router.get("/{vehicle_id}")
-def get_vehicle(vehicle_id: str, conn: sqlite3.Connection = Depends(get_db)):
+def get_vehicle(vehicle_id: str, conn: sqlite3.Connection = Depends(get_db_w)):
     return _get_vehicle_or_404(conn, vehicle_id)
 
 
@@ -136,6 +151,27 @@ def update_vehicle(
         )
     if "photo_attachment_id" in updates:
         _check_photo_ref(conn, updates["photo_attachment_id"])
+    # 购车成本字段变更：差额补记（追加式纪律，不改历史流水）
+    cost_keys_in_update = [k for k in updates if k in COST_FIELDS]
+    if cost_keys_in_update:
+        old = conn.execute(
+            f"SELECT {', '.join(COST_FIELDS)} FROM vehicles WHERE id = ?",
+            (vehicle_id,)).fetchone()
+        old_sum = sum(old[k] or 0 for k in COST_FIELDS)
+        new_sum = old_sum
+        for k in cost_keys_in_update:
+            new_sum += (updates[k] or 0) - (old[k] or 0)
+        diff = new_sum - old_sum
+        # 独立 ref：主记录已占 (vehicles, vid)，补记须用不同 ref 否则被复用吞掉
+        cost_ref = f"vehicles_cost:{vehicle_id}:{_now()[:10]}"
+        if diff > 0:
+            create_txn(conn, vehicle_id, _now()[:10],
+                       "expense", "purchase", diff,
+                       "vehicles_cost", cost_ref, "购车成本补记")
+        elif diff < 0:
+            create_txn(conn, vehicle_id, _now()[:10],
+                       "income", "other_income", -diff,
+                       "vehicles_cost", cost_ref, "购车成本调减对冲")
     updates["updated_at"] = _now()
     sets = ", ".join(f"{k} = ?" for k in updates)
     conn.execute(
@@ -153,10 +189,15 @@ def set_status(
     conn: sqlite3.Connection = Depends(get_db),
 ):
     _get_vehicle_or_404(conn, vehicle_id)
-    disposed_at = _now() if body.status in config.DISPOSAL_STATUSES else None
+    # 审计整改：sold/scrapped 只能通过处置模块（生成处置记录+售车/报废流水），
+    # 本接口直接置处置态会架空正式流程并漏账 -> 409
+    if body.status in config.DISPOSAL_STATUSES:
+        raise HTTPException(status_code=409, detail={
+            "code": "use_disposal_module",
+            "message": "sold/scrapped must go through the disposal module"})
     conn.execute(
-        "UPDATE vehicles SET status = ?, disposed_at = ?, updated_at = ? WHERE id = ?",
-        (body.status, disposed_at, _now(), vehicle_id),
+        "UPDATE vehicles SET status = ?, disposed_at = NULL, updated_at = ? WHERE id = ?",
+        (body.status, _now(), vehicle_id),
     )
     return _get_vehicle_or_404(conn, vehicle_id)
 

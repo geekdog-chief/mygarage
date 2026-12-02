@@ -88,8 +88,9 @@ class ReminderTests(unittest.TestCase):
             f"/api/vehicles/{self.vid}/rules/x").status_code, 405)
 
     def test_rule_inactive_vehicle_409(self):
-        self.client.post(f"/api/vehicles/{self.vid}/status",
-                         json={"status": "sold"})
+        self.client.post(f"/api/vehicles/{self.vid}/disposal",
+                         json={"disposal_date": "2026-11-01", "method": "sold",
+                               "price_cents": 1, "party": "x"})
         self.assertEqual(self._rule(days=180).status_code, 409)
 
     # ---- 引擎：时间/里程双条件 ----
@@ -262,8 +263,9 @@ class ReminderTests(unittest.TestCase):
         self._maint(days_ago=200)
         self._rule(days=150)
         self.assertEqual(len(self._reminders()), 1)
-        self.client.post(f"/api/vehicles/{self.vid}/status",
-                         json={"status": "sold"})
+        self.client.post(f"/api/vehicles/{self.vid}/disposal",
+                         json={"disposal_date": "2026-11-01", "method": "sold",
+                               "price_cents": 1, "party": "x"})
         self.assertEqual(self._reminders(), [])
 
     def test_delete_vehicle_cleans_reminders_and_rules(self):

@@ -411,5 +411,6 @@
   "settings.backupKind.manual": "手动",
   "settings.backupKind.auto": "自动",
   "settings.backupKind.protective": "保护性",
-  "settings.backupKind.unknown": "未知"
+  "settings.backupKind.unknown": "未知",
+  "finance.incompleteHint": "注意：{n} 项成本数据缺失（部分车辆无购车流水或购车成本未录入），生命周期净成本被低估。"
 }

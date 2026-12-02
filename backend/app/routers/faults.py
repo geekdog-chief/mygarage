@@ -19,7 +19,7 @@ COLUMNS = ("id, vehicle_id, found_date, odometer, symptom, initial_diagnosis, "
 
 
 def get_db(request: Request):
-    with db_session(request.app.state.paths) as conn:
+    with db_session(request.app.state.paths, for_write=True) as conn:
         yield conn
 
 

@@ -30,10 +30,14 @@ FORMAT_VERSION = 1
 AUTO_DEBOUNCE_SECONDS = 60
 AUTO_KEEP = 10
 POLL_SECONDS = 15
+RETRY_INITIAL = 60
+RETRY_MAX = 600
 
 _worker_started = False
+_stop_event = threading.Event()
 _last_auto_at: float | None = None
 _last_error: str | None = None
+_fail_count: int = 0
 
 
 class BackupError(Exception):
@@ -62,9 +66,19 @@ def _counts(conn: sqlite3.Connection) -> dict:
 
 
 def do_backup(paths: dict, kind: str = "manual") -> dict:
-    """完整备份：库快照 + 附件 + manifest 打成单个 zip，记录事件。"""
+    """完整备份：库快照 + 附件 + manifest 打成单个 zip，记录事件。
+
+    全程持 DB_LOCK：库快照与附件收集在同一锁内完成，备份期间一切写入
+    排队，快照与附件属于同一一致性时间点（审计 P1-2）。快照为秒级，
+    不长时间阻塞正常使用。
+    """
     if kind not in ("manual", "auto", "protective"):
         raise BackupError(f"unknown_kind: {kind}")
+    with dbmod.DB_LOCK:
+        return _do_backup_locked(paths, kind)
+
+
+def _do_backup_locked(paths: dict, kind: str) -> dict:
     data_dir: Path = paths["data_dir"] if "data_dir" in paths else _data_dir(paths)
     backups_dir = data_dir / "backups"
     backups_dir.mkdir(parents=True, exist_ok=True)
@@ -168,7 +182,15 @@ def verify_backup(zip_path: Path, extract_to: Path) -> dict:
         for name in names:
             if name.startswith("attachments/") and not name.endswith("/"):
                 z.extract(name, extract_to)
-    chk = sqlite3.connect(str(extract_to / "database" / "mygarage.db"))
+    db_file = extract_to / "database" / "mygarage.db"
+    # 库 SHA256 与 manifest 校验值比对（审计 P1-3；与 integrity_check 互补，不替代）
+    db_manifest = next((f for f in manifest.get("files", [])
+                        if f["path"] == "database/mygarage.db"), None)
+    if db_manifest is None:
+        raise BackupError("missing_db_manifest_entry")
+    if _sha256_file(db_file) != db_manifest["sha256"]:
+        raise BackupError("db_sha256_mismatch")
+    chk = sqlite3.connect(str(db_file))
     try:
         row = chk.execute("PRAGMA integrity_check").fetchone()
         if row is None or row[0] != "ok":
@@ -209,15 +231,33 @@ def restore_backup(paths: dict, filename: str) -> dict:
                 p.unlink()
         shutil.copy2(tmp / "database" / "mygarage.db",
                      paths["database"] / "mygarage.db")
-        # 换附件目录：整体替换
+        # 原子切换附件目录（审计 P1-4）：改名旧目录 -> 就位新目录 -> 验证 -> 清理；
+        # 任一步失败回滚改名，原数据不动
         attach_dir: Path = paths["attachments"]
-        if attach_dir.exists():
-            shutil.rmtree(attach_dir)
-        staged = tmp / "attachments"
-        if staged.exists():
-            shutil.copytree(staged, attach_dir)
-        else:
-            attach_dir.mkdir(parents=True, exist_ok=True)
+        old_dir = attach_dir.parent / f"attachments.old-{int(time.time())}"
+        renamed = False
+        try:
+            if attach_dir.exists():
+                attach_dir.rename(old_dir)
+                renamed = True
+            staged = tmp / "attachments"
+            if staged.exists():
+                shutil.copytree(staged, attach_dir)
+            else:
+                attach_dir.mkdir(parents=True, exist_ok=True)
+            # 就位后验证：文件数与 manifest 一致
+            staged_count = len(list(staged.rglob("*"))) if staged.exists() else 0
+            actual_count = len(list(attach_dir.rglob("*")))
+            if actual_count != staged_count:
+                raise BackupError(f"attachment_count_mismatch: {actual_count}!={staged_count}")
+        except Exception:
+            if attach_dir.exists():
+                shutil.rmtree(attach_dir, ignore_errors=True)
+            if renamed:
+                old_dir.rename(attach_dir)  # 回滚：恢复原目录
+            raise
+        if renamed:
+            shutil.rmtree(old_dir, ignore_errors=True)  # 验证通过后清理旧目录
         _record_event(paths, "restore", zip_path.name, "ok",
                       f"protected_as={protection['filename']}")
         dbmod.clear_dirty()
@@ -268,18 +308,26 @@ def _prune_auto(paths: dict) -> None:
 
 
 def start_auto_worker(paths: dict) -> None:
-    """变更触发自动备份：15s 巡检，脏标记超过去抖窗即备份。仅 run.py 调用一次。"""
+    """变更触发自动备份：15s 巡检，脏标记超过去抖窗即备份。
+
+    - 幂等：重复调用直接返回，不会起多个线程（审计 P1-1）。
+    - 事件驱动：wait(POLL) 可被 stop_auto_worker 立即唤醒，关闭安全退出。
+    - 失败退避：不清脏标记，按 60s 起步指数退避重试（上限 10min），
+      连续失败记 last_error 供前端提示（审计 P2-6）。
+    """
     global _worker_started
     if _worker_started:
         return
     _worker_started = True
+    _stop_event.clear()  # 上次 stop 后重启：清除退出信号
 
     def loop():
-        global _last_auto_at, _last_error
-        while True:
-            time.sleep(POLL_SECONDS)
+        global _last_auto_at, _last_error, _fail_count
+        backoff = RETRY_INITIAL
+        while not _stop_event.wait(POLL_SECONDS):
             dirty = dbmod.get_dirty_at()
             if dirty is None:
+                backoff = RETRY_INITIAL
                 continue
             if time.time() - dirty < AUTO_DEBOUNCE_SECONDS:
                 continue
@@ -288,9 +336,25 @@ def start_auto_worker(paths: dict) -> None:
                 dbmod.clear_dirty()
                 _last_auto_at = time.time()
                 _last_error = None
+                _fail_count = 0
+                backoff = RETRY_INITIAL
                 _prune_auto(paths)
-            except Exception as e:  # 失败不中断服务，记录供前端提示
-                _last_error = str(e)
-                dbmod.clear_dirty()
+            except Exception as e:  # 失败保留脏标记，退避后重试
+                _fail_count += 1
+                _last_error = f"attempt#{_fail_count}: {e}"
+                _stop_event.wait(min(backoff, RETRY_MAX))
+                backoff = min(backoff * 2, RETRY_MAX)
 
     threading.Thread(target=loop, daemon=True, name="backup-worker").start()
+
+
+def stop_auto_worker() -> None:
+    """请求备份线程退出并允许再次启动（atexit 注册；测试 tearDown 调用）。"""
+    global _worker_started
+    _stop_event.set()
+    _worker_started = False
+
+
+def worker_running() -> bool:
+    return any(t.name == "backup-worker" and t.is_alive()
+               for t in threading.enumerate())
