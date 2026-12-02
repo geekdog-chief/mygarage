@@ -368,3 +368,14 @@ MIGRATIONS.append((17, """
 ALTER TABLE ai_imports ADD COLUMN business_table TEXT;
 ALTER TABLE ai_imports ADD COLUMN business_id TEXT;
 """))
+
+MIGRATIONS.append((18, """
+CREATE TABLE IF NOT EXISTS backup_events (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('manual','auto','protective','restore')),
+  filename TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ok',
+  note TEXT,
+  created_at TEXT NOT NULL
+);
+"""))

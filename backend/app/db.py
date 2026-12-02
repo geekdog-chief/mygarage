@@ -6,11 +6,32 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 
 from fastapi import HTTPException
 from contextlib import contextmanager
 
 from . import migrations
+
+# 全局序列化锁：正常请求零争用；恢复流程持锁换库期间阻断一切读写
+DB_LOCK = threading.RLock()
+_dirty_at: float | None = None
+
+
+def mark_dirty() -> None:
+    """写事务提交后由 db_session 调用：变更触发备份（spec 二十）。"""
+    global _dirty_at
+    import time
+    _dirty_at = time.time()
+
+
+def get_dirty_at():
+    return _dirty_at
+
+
+def clear_dirty() -> None:
+    global _dirty_at
+    _dirty_at = None
 
 
 def connect(db_file) -> sqlite3.Connection:
@@ -34,25 +55,24 @@ def init_db(db_file) -> None:
 
 @contextmanager
 def db_session(paths: dict):
-    conn = connect(paths["database"] / "mygarage.db")
-    try:
-        yield conn
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
+    with DB_LOCK:
+        conn = connect(paths["database"] / "mygarage.db")
+        try:
+            yield conn
+            conn.commit()
+            mark_dirty()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
 
 def require_active(conn: sqlite3.Connection, vehicle_id: str) -> None:
-    """业务记录写端点守卫：非 active 车辆（sold/scrapped/removed）拒绝新增。
-
-    spec 六章：出售或报废不改变历史，但车辆不能继续添加业务记录。
-    GET 历史不受限，仅写端点调用本函数。
-    """
+    """追加式写入守卫：非 active 车辆拒绝新业务写入（spec 十三章）。"""
     row = conn.execute(
         "SELECT status FROM vehicles WHERE id = ?", (vehicle_id,)).fetchone()
-    if row is not None and row["status"] != "active":
-        raise HTTPException(status_code=409,
-                            detail={"code": "vehicle_not_active"})
+    if row is None:
+        raise HTTPException(status_code=404, detail={"code": "vehicle_not_found"})
+    if row["status"] != "active":
+        raise HTTPException(status_code=409, detail={"code": "vehicle_not_active"})

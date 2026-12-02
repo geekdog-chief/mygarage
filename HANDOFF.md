@@ -35,7 +35,7 @@
   后端 244/244（新增 test_ai_rectify.py 17 用例），tsc/build 通过，三场景 E2E（桩模型）实测。
   二轮审计三条遗留同轮修掉：resolve 只许 cancelled（confirmed 唯一入口 /commit，堵绕过）、购车发票品牌/车型/VIN 改只读参考（与写入字段一致）、ai_write 保险允许未来起保日（与业务路由对齐）。回归 244/244。
   未解决问题：真实 gemma4 识别质量用户自验；PDF 多页支持待将来引入本地 PDF 渲染后再评估；财务/提醒等模块历史遗留问题待专项审计。
-- Phase 6 备份恢复，未开始。
+- **Phase 6 备份恢复已交付（12-01，v18）**：app/backup.py（手动/自动/保护性三态；SQLite backup API 在线快照；zip 含库+全附件+manifest[版本兼容信息/逐文件 sha256/行数]；文件名微秒防同秒撞名；恢复五步验证：zip 完整→版本兼容→integrity_check→附件逐文件校验→通过才动手；恢复前自动保护性备份；全程 DB_LOCK 换库）；自动备份线程 15s 巡检、60s 去抖合并、留 10 份、失败记 last_error；db_session 全局 RLock+脏标记；v18 backup_events 审计表；前端 Settings 备份卡（立即备份/列表/恢复确认/失败提示）。后端 252/252（test_backup.py 8 用例含 spec 实测全链路），tsc/build 通过，Playwright E2E：备份→删车→恢复→车辆/能源/附件全回 + 设置页备份卡渲染。**至此 spec 二十三章全部落地。**
 - 遗留待办（KNOWN_ISSUES）：P1 文件删除与事务窗口（阶段末前清）、P2 保养页 UTC 日期（下次改保养模块时顺手）。
 - 测试纪律：回归必须在无 dist 干净环境跑；带 dist 结果仅作参考。
 - 基准备注：GitHub 仓库已包含维修模块代码（12-01 push）。Repairs.tsx 审计 P2×3 已整改：切车全量重置（date+selFaults+附件+表单）、effect 级 cancelled 竞态保护、提交/附件上传 vidRef 竞态标记（完成时校验车未切走才刷新重置）。

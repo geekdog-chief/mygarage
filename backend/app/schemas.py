@@ -414,3 +414,11 @@ class AiCommitIn(BaseModel):
     vehicle_id: str = Field(min_length=1)
     fields: dict = Field(default_factory=dict)
     force: bool = False
+
+
+class BackupRestoreIn(BaseModel):
+    """恢复请求：文件名必须为 backups 目录下的既有备份（服务端校验+防目录穿越）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    filename: str = Field(min_length=1, max_length=120)
