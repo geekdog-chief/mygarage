@@ -73,3 +73,5 @@
 用户说"开工模块 X"时：①读 docs/spec-v1.0.md 对应章节；②追加迁移（只 ALTER/CREATE 新表）；③后端 API+测试；④前端页面+导航+i18n 中英；⑤tsc+构建+E2E；⑥打 zip 交付并更新本文件进度段。
 - **保养记录纠错编辑完成（2026-12-03）**：**重大设计变更——保养记录追加式锁定经用户批准解除**（原 PUT/DELETE 显式 405）。PATCH /api/vehicles/{vid}/maintenance/{rid} 可改日期/里程/项目/金额/备注/附件：每次修改逐字段写 edit_audits 审计（v19 建表，旧值 JSON 留痕），金额变动同事务联动镜像流水（改值调整/清空删除/补录生成），幂等（同值无操作），处置车 409，未来日期 422，仍无删除端点。v20 给 maintenance_records 加 edited_at 列。前端记录表行内编辑（编辑过的行带 * 角标），VehicleOverview 保养区补渲染到期里程。顺手修缺陷：GET 保养列表原误用写连接会标脏，已切只读。test_maintenance_edit.py 14 用例（审计/金额三态/幂等/总览锚点联动 85500）。回归 338/338，tsc/build 0 错误，E2E 截图 edit_before/edit_after2/edit_overview 见 e2e-evidence/。
 
+- **保养锚点语义变更（2026-12-03 用户裁决）**：锚点从"按项目名精确匹配"改为"**该车最新一条保养时里程（odometer）非空的保养记录**"。理由：换机油/机滤填里程即锚点；轮胎/电瓶/改色膜等一次性零件不填里程，自然排除，不产生"无保养锚点"误导。overview.py 与 reminders.py 引擎同步改；周期页规则 item 字段降级为纯标签（每车一套周期参数：天数+km+提前天数）。test_overview 新增 test_anchor_ignores_item_name_uses_latest_odometer（轮胎无里程+机油有里程异名，断言锚 78000/到期 85500）。回归 339/339，tsc/build 0 错误，E2E 截图 anchor_fix.png 验证总览显示"到期里程 85,500 km · 剩 7,509 km [正常]"。
+

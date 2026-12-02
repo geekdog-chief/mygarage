@@ -310,16 +310,36 @@ class OverviewTests(unittest.TestCase):
     def test_maintenance_due_30_and_90(self):
         vid = self._vehicle()
         self._rule(vid, days=365)
-        self._maint(vid, days_ago=350)
+        self._maint(vid, days_ago=350, odometer=9000)  # 新锚点语义须 odometer 非空
         c = self._card(vid)
         self.assertEqual(c["maintenance"]["state"], "due_30")
         # 再建一车验证 90 天档
         vid2 = self._vehicle()
         self._rule(vid2, days=365)
-        self._maint(vid2, days_ago=300)
+        self._maint(vid2, days_ago=300, odometer=9000)
         c2 = self._card(vid2)
         self.assertEqual(c2["maintenance"]["state"], "due_90")
         self.assertEqual(c2["overall"], "due_later")
+
+    def test_anchor_ignores_item_name_uses_latest_odometer(self):
+        """用户裁决（2026-12-03）：锚点=最新 odometer 非空的保养记录，不看项目名。"""
+        vid = self._vehicle()
+        self._rule(vid, days=365, km=7500)
+        # 无里程的零件记录（轮胎/电瓶）——不填里程，不得成为锚点
+        self._maint(vid, item="优科豪马轮胎 ADVAN dB V552", days_ago=5,
+                    odometer=None)
+        # 有里程的机油记录，项目名与规则不同
+        self._maint(vid, item="胜牌(VALVOLINE)金皇经典款 0w-20", days_ago=30,
+                    odometer=78000)
+        self._odo(vid, 80000)
+        c = self._card(vid)
+        self.assertEqual(c["maintenance"]["state"], "ok")
+        self.assertEqual(c["maintenance"]["next"]["due_odometer"], 85500)
+        self.assertEqual(c["maintenance"]["next"]["remaining_km"], 5500)
+        # 详情页规则行锚点应指向 78000 那条（2026-10-23 前后）
+        d = self._detail(vid)
+        anchors = {r["anchor_odometer"] for r in d["maintenance_rules"]}
+        self.assertEqual(anchors, {78000})
 
     # ---- 年检 ----
     def test_inspection_none_and_unknown(self):

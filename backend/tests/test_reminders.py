@@ -50,7 +50,8 @@ class ReminderTests(unittest.TestCase):
             body["lead_days"] = lead
         return self.client.post(f"/api/vehicles/{self.vid}/rules", json=body)
 
-    def _maint(self, item="机油机滤", days_ago=0, odometer=None):
+    def _maint(self, item="机油机滤", days_ago=0, odometer=10000):
+        # 新锚点语义：仅 odometer 非空的记录可作锚点（2026-12-03 用户裁决）
         return self.client.post(f"/api/vehicles/{self.vid}/maintenance", json={
             "record_date": (date.today() - timedelta(days=days_ago)).isoformat(),
             "item": item, "odometer": odometer})

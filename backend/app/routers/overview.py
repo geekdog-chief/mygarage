@@ -126,9 +126,9 @@ def _maintenance_state(conn, vehicle_id: str, today: date,
     for r in rules:
         anchor = conn.execute(
             "SELECT record_date, odometer FROM maintenance_records "
-            "WHERE vehicle_id = ? AND item = ? "
+            "WHERE vehicle_id = ? AND odometer IS NOT NULL "
             "ORDER BY record_date DESC, created_at DESC LIMIT 1",
-            (vehicle_id, r["item"]),
+            (vehicle_id,),
         ).fetchone()
         if anchor is None:
             continue  # 无锚点不推算（铁律：估算≠真实）
@@ -402,9 +402,9 @@ def _rules_detail(conn, vehicle_id: str, today: date, odometer) -> list[dict]:
     for r in rules:
         anchor = conn.execute(
             "SELECT record_date, odometer FROM maintenance_records "
-            "WHERE vehicle_id = ? AND item = ? "
+            "WHERE vehicle_id = ? AND odometer IS NOT NULL "
             "ORDER BY record_date DESC, created_at DESC LIMIT 1",
-            (vehicle_id, r["item"]),
+            (vehicle_id,),
         ).fetchone()
         entry = {"rule_id": r["id"], "item": r["item"],
                  "interval_days": r["interval_days"],

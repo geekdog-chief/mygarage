@@ -88,9 +88,9 @@ def _compute_due_items(conn: sqlite3.Connection, today: date) -> list[dict]:
     for r in rules:
         anchor = conn.execute(
             "SELECT record_date, odometer FROM maintenance_records "
-            "WHERE vehicle_id = ? AND item = ? "
+            "WHERE vehicle_id = ? AND odometer IS NOT NULL "
             "ORDER BY record_date DESC, created_at DESC LIMIT 1",
-            (r["vehicle_id"], r["item"]),
+            (r["vehicle_id"],),
         ).fetchone()
         if anchor is None:
             # 无锚点不推算（铁律：估算≠真实，数据不足不强行估算）

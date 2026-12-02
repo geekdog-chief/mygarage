@@ -498,7 +498,7 @@
   "maintenance.rules.lead": "Lead (days)",
   "maintenance.rules.add": "Add rule",
   "maintenance.rules.empty": "No maintenance interval set",
-  "maintenance.rules.hint": "Rule item must match the record item exactly to anchor; deleting a rule resets overview maintenance state to \"not set\".",
+  "maintenance.rules.hint": "Anchor = latest maintenance record with odometer value (oil change with mileage anchors; tires/battery without mileage are excluded). Item name is display-only.",
   "maintenance.rules.confirmDelete": "Delete this maintenance interval rule?",
   "maintenance.rules.everyDays": "Every {n} days",
   "maintenance.rules.everyKm": "Every {n} km",

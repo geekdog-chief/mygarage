@@ -498,7 +498,7 @@
   "maintenance.rules.lead": "提前提醒(天)",
   "maintenance.rules.add": "添加规则",
   "maintenance.rules.empty": "未设置保养周期",
-  "maintenance.rules.hint": "项目名与保养记录的项目一致才构成锚点；删除规则后总览保养状态退回“未设置”。",
+  "maintenance.rules.hint": "锚点 = 该车最新一条\"保养时里程\"非空的记录（换机油填里程即锚点；轮胎/电瓶等不填里程的记录不参与推算）。项目名仅作标签。",
   "maintenance.rules.confirmDelete": "确定删除该保养周期规则？",
   "maintenance.rules.everyDays": "每 {n} 天",
   "maintenance.rules.everyKm": "每 {n} km",
