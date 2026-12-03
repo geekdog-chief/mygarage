@@ -207,36 +207,74 @@ class OverviewTests(unittest.TestCase):
         self.assertEqual(len(comm), 1)
         self.assertEqual(comm[0]["basis"], "price")
 
-    def test_insurance_unknown_single_record(self):
+    def test_single_policy_is_compulsory(self):
+        """用户铁律：只有一张保单→交强险（不上交强不能上路）。"""
         vid = self._vehicle()
         self._insurance(vid, "驾乘意外险", days_to_end=150, premium_cents=12000)
         d = self._detail(vid)
-        unk = d["insurance_groups"]["unknown"]["policies"]
-        self.assertEqual(len(unk), 1)
-        self.assertIsNone(unk[0]["basis"])
+        comp = d["insurance_groups"]["compulsory"]["policies"]
+        self.assertEqual(len(comp), 1)
+        self.assertEqual(comp[0]["basis"], "price")
 
-    def test_insurance_no_text_anchor_no_gap(self):
-        """两条价差不明显且无文本 → 全部 unknown，不硬归类。"""
+    def test_single_unpriced_policy_is_compulsory(self):
+        """单条无文本且无价→交强险（法定险常漏录保费）。"""
+        vid = self._vehicle()
+        self._insurance(vid, "某保险", days_to_end=150)
+        d = self._detail(vid)
+        comp = d["insurance_groups"]["compulsory"]["policies"]
+        self.assertEqual(len(comp), 1)
+        self.assertEqual(comp[0]["basis"], "price")
+
+    def test_commercial_present_others_are_compulsory(self):
+        """铁律：有商业险时其余非商业险保单百分之百是交强险。"""
+        vid = self._vehicle()
+        self._insurance(vid, "商业三者200万", days_to_end=200, premium_cents=320000)
+        self._insurance(vid, "某保险", days_to_end=100)  # 无文本无价
+        self._insurance(vid, "人保车险", days_to_end=300, premium_cents=90000)
+        d = self._detail(vid)
+        self.assertEqual(len(d["insurance_groups"]["commercial"]["policies"]), 1)
+        comp = d["insurance_groups"]["compulsory"]["policies"]
+        self.assertEqual(len(comp), 2)  # 两条都归交强
+        self.assertEqual(len(d["insurance_groups"]["unknown"]["policies"]), 0)
+
+    def test_priced_plus_unpriced_classified(self):
+        """一张有价（商业）+一张无价（交强）→ 各自归位，不再 unknown。"""
+        vid = self._vehicle()
+        self._insurance(vid, "人保车险A", days_to_end=300, premium_cents=300000)
+        self._insurance(vid, "人保车险B", days_to_end=200)
+        d = self._detail(vid)
+        self.assertEqual(len(d["insurance_groups"]["commercial"]["policies"]), 1)
+        self.assertEqual(len(d["insurance_groups"]["compulsory"]["policies"]), 1)
+        self.assertEqual(len(d["insurance_groups"]["unknown"]["policies"]), 0)
+
+    def test_no_text_dearest_is_commercial(self):
+        """两条无文本有价：最贵=商业险，其余=交强险（用户铁律）。"""
         vid = self._vehicle()
         self._insurance(vid, "保单甲", days_to_end=300, premium_cents=90000)
         self._insurance(vid, "保单乙", days_to_end=200, premium_cents=100000)
         d = self._detail(vid)
-        self.assertEqual(len(d["insurance_groups"]["unknown"]["policies"]), 2)
-        self.assertEqual(len(d["insurance_groups"]["compulsory"]["policies"]), 0)
+        self.assertEqual(len(d["insurance_groups"]["commercial"]["policies"]), 1)
+        self.assertEqual(len(d["insurance_groups"]["compulsory"]["policies"]), 1)
+        self.assertEqual(len(d["insurance_groups"]["unknown"]["policies"]), 0)
 
-    def test_insurance_cheaper_than_anchor_unknown(self):
-        """有文本交强险锚点，但出现更便宜的保单 → 矛盾，unknown。"""
+    def test_text_compulsory_anchor_others_compulsory(self):
+        """有文本交强险 + 更便宜的保单 → 便宜保单也归交强险（用户铁律：
+        一个车只有交强/商业两种险，文本已确认交强存在，其余非商业即交强）。"""
         vid = self._vehicle()
         self._insurance(vid, "交强险", days_to_end=300, premium_cents=95000)
         self._insurance(vid, "短期险", days_to_end=30, premium_cents=50000)
         d = self._detail(vid)
-        self.assertEqual(len(d["insurance_groups"]["unknown"]["policies"]), 1)
+        self.assertEqual(len(d["insurance_groups"]["compulsory"]["policies"]), 2)
+        self.assertEqual(len(d["insurance_groups"]["unknown"]["policies"]), 0)
 
-    def test_insurance_null_premium_unknown(self):
+    def test_null_premium_single_is_compulsory(self):
+        """单条无文本且保费未录→交强险（2026-12-03 用户裁决修正）。"""
         vid = self._vehicle()
         self._insurance(vid, "某保险", days_to_end=100)  # premium 未录
         d = self._detail(vid)
-        self.assertEqual(len(d["insurance_groups"]["unknown"]["policies"]), 1)
+        comp = d["insurance_groups"]["compulsory"]["policies"]
+        self.assertEqual(len(comp), 1)
+        self.assertEqual(comp[0]["basis"], "price")
 
     def test_insurance_expired_alert_priority_1(self):
         vid = self._vehicle()

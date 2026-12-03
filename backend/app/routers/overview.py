@@ -174,37 +174,35 @@ def _maintenance_state(conn, vehicle_id: str, today: date,
 
 
 def _classify_insurance(records: list[dict]) -> list[dict]:
-    """险种归类：文本优先，价格佐证，无法验证=unknown。"""
+    """险种归类（2026-12-03 用户铁律，废掉 unknown 类别）：
+    1. 文本含"商业"→商业险；含"交强"→交强险（text 确认）。
+    2. 其余按价格：有价中最贵→商业险，其余（含无价）→交强险（price 推断）。
+    3. 只有一张保单→交强险（不上交强不能上路，单车单买交强险是常态）。
+    一辆车只有交强险/商业险两种，不存在第三种。
+    """
     for r in records:
         cov = r.get("coverage") or ""
         r["group"] = None
         r["basis"] = None
-        if "交强" in cov:
-            r["group"], r["basis"] = "compulsory", "text"
-        elif "商业" in cov:
+        if "商业" in cov:
             r["group"], r["basis"] = "commercial", "text"
-    text_comp = [r for r in records if r["group"] == "compulsory"]
-    anchor = min((r["premium_cents"] for r in text_comp
-                  if r["premium_cents"] is not None), default=None)
-    pending = [r for r in records if r["group"] is None]
-    if anchor is not None:
-        for r in pending:
-            if r["premium_cents"] is None:
-                continue  # unknown
-            if r["premium_cents"] > anchor:
-                r["group"], r["basis"] = "commercial", "price"
-    elif pending:
-        priced = sorted((r for r in pending
-                         if r["premium_cents"] is not None),
-                        key=lambda r: r["premium_cents"])
-        if len(priced) >= 2 and priced[0]["premium_cents"] < \
-                0.7 * priced[1]["premium_cents"]:
-            cheapest = priced[0]
-            cheapest["group"], cheapest["basis"] = "compulsory", "price"
-            floor = cheapest["premium_cents"]
-            for r in priced[1:]:
-                if r["premium_cents"] > floor:
-                    r["group"], r["basis"] = "commercial", "price"
+        elif "交强" in cov:
+            r["group"], r["basis"] = "compulsory", "text"
+    rest = [r for r in records if r["group"] is None]
+    has_text_commercial = any(r["group"] == "commercial" for r in records)
+    if len(records) == 1 and records[0]["group"] is None:
+        records[0]["group"], records[0]["basis"] = "compulsory", "price"
+    elif rest:
+        priced = [r for r in rest if r["premium_cents"] is not None]
+        # 文本已确认商业险存在时，不再从其余保单提价（避免双商业）；
+        # 否则有价中最贵→商业险，其余（含无价）→交强险。
+        has_text_compulsory = any(r["group"] == "compulsory" for r in records)
+        if priced and not has_text_commercial and not has_text_compulsory:
+            dearest = max(priced, key=lambda r: r["premium_cents"])
+            dearest["group"], dearest["basis"] = "commercial", "price"
+        for r in rest:
+            if r["group"] is None:
+                r["group"], r["basis"] = "compulsory", "price"
     for r in records:
         if r["group"] is None:
             r["group"] = "unknown"
