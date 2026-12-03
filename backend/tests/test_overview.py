@@ -132,7 +132,7 @@ class OverviewTests(unittest.TestCase):
         self.assertEqual(c["maintenance"]["state"], "not_set")
         self.assertEqual(c["insurance"]["state"], "none")
         self.assertEqual(c["inspection"]["state"], "none")
-        self.assertEqual(c["overall"], "ok")
+        self.assertEqual(c["overall"], "incomplete")  # P1-03：无数据≠正常
         # 未知不得混同为正常：分项 state 明确
         d = self._detail(vid)
         for g in ("compulsory", "commercial", "unknown"):
@@ -178,6 +178,48 @@ class OverviewTests(unittest.TestCase):
         kinds = {a["kind"] for a in self._overview().json()["alerts"]
                  if a["vehicle_id"] == vid}
         self.assertIn("fault_open", kinds)
+
+    # ---- 审计整改用例（2026-12-03 独立审计 P1/P2） ----
+    def test_renewal_old_expired_does_not_pollute(self):
+        """P1-01：旧交强险过期 100 天，新交强险有效 200 天 → 当前状态正常。"""
+        vid = self._vehicle()
+        self._insurance(vid, "交强险", days_to_end=-100, premium_cents=95000)
+        self._insurance(vid, "交强险", days_to_end=200, premium_cents=98000)
+        c = self._card(vid)
+        self.assertEqual(c["insurance"]["state"], "ok")
+        self.assertEqual(c["insurance"]["earliest"]["compulsory"]["days"], 200)
+        alerts = [a for a in self._overview().json()["alerts"]
+                  if a["vehicle_id"] == vid and a["kind"].startswith("insurance")]
+        self.assertEqual(alerts, [])
+
+    def test_overall_incomplete_when_no_data(self):
+        """P1-03：无保险/无规则/无年检/无故障 → 信息不完整，不得显示正常。"""
+        vid = self._vehicle()
+        c = self._card(vid)
+        self.assertEqual(c["overall"], "incomplete")
+
+    def test_overall_incomplete_partial_data(self):
+        """P1-03：部分信息正常、部分未知 → incomplete。"""
+        vid = self._vehicle()
+        self._insurance(vid, "交强险", days_to_end=200, premium_cents=95000)
+        self._insurance(vid, "商业险", days_to_end=200, premium_cents=300000)
+        c = self._card(vid)
+        self.assertEqual(c["overall"], "incomplete")  # 保养/年检未录入
+
+    def test_activity_includes_fault(self):
+        """P2-02：最近动态包含故障记录。"""
+        vid = self._vehicle()
+        self._fault(vid, "异响", status="pending")
+        d = self._detail(vid)
+        types = {a["type"] for a in d["activity"]}
+        self.assertIn("fault", types)
+
+    def test_days_zero_is_due_today_not_overdue(self):
+        """P2-03：days==0 今天到期（30 天档），不是已过期。"""
+        vid = self._vehicle()
+        self._insurance(vid, "交强险", days_to_end=0, premium_cents=95000)
+        c = self._card(vid)
+        self.assertEqual(c["insurance"]["state"], "due_30")
 
     # ---- 保险归类 ----
     def test_insurance_text_classification(self):
@@ -234,8 +276,11 @@ class OverviewTests(unittest.TestCase):
         d = self._detail(vid)
         self.assertEqual(len(d["insurance_groups"]["commercial"]["policies"]), 1)
         comp = d["insurance_groups"]["compulsory"]["policies"]
-        self.assertEqual(len(comp), 2)  # 两条都归交强
+        self.assertEqual(len(comp), 1)  # 当前保单每险种最新一张（P1-01）
         self.assertEqual(len(d["insurance_groups"]["unknown"]["policies"]), 0)
+        # 全部保单仍保留（历史不删）
+        allp = self.client.get(f"/api/vehicles/{vid}/insurance").json()
+        self.assertEqual(len(allp), 3)
 
     def test_priced_plus_unpriced_classified(self):
         """一张有价（商业）+一张无价（交强）→ 各自归位，不再 unknown。"""
@@ -264,7 +309,7 @@ class OverviewTests(unittest.TestCase):
         self._insurance(vid, "交强险", days_to_end=300, premium_cents=95000)
         self._insurance(vid, "短期险", days_to_end=30, premium_cents=50000)
         d = self._detail(vid)
-        self.assertEqual(len(d["insurance_groups"]["compulsory"]["policies"]), 2)
+        self.assertEqual(len(d["insurance_groups"]["compulsory"]["policies"]), 1)  # 当前保单最新一张
         self.assertEqual(len(d["insurance_groups"]["unknown"]["policies"]), 0)
 
     def test_null_premium_single_is_compulsory(self):

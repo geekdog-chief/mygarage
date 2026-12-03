@@ -556,7 +556,7 @@ export interface OverviewInspectionState {
   remaining_days: number | null
 }
 
-export type OverallState = 'ok' | 'attention' | 'due_soon' | 'due_later'
+export type OverallState = 'ok' | 'attention' | 'due_soon' | 'due_later' | 'incomplete'
 
 export interface OverviewVehicleCard {
   id: string

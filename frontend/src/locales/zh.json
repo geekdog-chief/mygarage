@@ -511,5 +511,6 @@
   "ai.srcRepair": "维修记录",
   "maintenance.edited": "已编辑（带审计留痕）",
   "overview.dueOdometer": "到期里程 {n} km",
-  "overview.notRecorded": "未录入"
+  "overview.notRecorded": "未录入",
+  "overview.overall.incomplete": "信息不完整"
 }

@@ -66,9 +66,10 @@ def _latest_by(rows):
 
 
 def _tier_from_days(days: int | None) -> int:
+    """days<0 已过期；days==0 今天到期（30 天档内，前端 daysText 显示"今天到期"）。"""
     if days is None:
         return TIER_OK
-    if days <= 0:
+    if days < 0:
         return TIER_OVERDUE
     if days <= 30:
         return TIER_30
@@ -210,6 +211,7 @@ def _classify_insurance(records: list[dict]) -> list[dict]:
 
 
 def _insurance_policies(conn, vehicle_id: str, today: date) -> list[dict]:
+    """全部保单（历史+当前），用于展示与审计。"""
     rows = conn.execute(
         "SELECT id, coverage, company, start_date, end_date, premium_cents "
         "FROM insurance_records WHERE vehicle_id = ? ORDER BY end_date DESC",
@@ -222,7 +224,19 @@ def _insurance_policies(conn, vehicle_id: str, today: date) -> list[dict]:
     return records
 
 
+def _current_policies(policies: list[dict]) -> list[dict]:
+    """当前保单：每个险种内 end_date 最新的一张（续保场景：旧保单过期、
+    新保单有效时，状态由新保单决定，历史保单不污染当前状态）。"""
+    current: dict[str, dict] = {}
+    for p in policies:  # 已按 end_date DESC 排序
+        g = p["group"]
+        if g not in current:
+            current[g] = p
+    return list(current.values())
+
+
 def _group_state(policies: list[dict]) -> str:
+    """policies 须为当前保单集合（每险种最新一张）。"""
     if not policies:
         return "none"
     tier = max((_tier_from_days(p["days"]) for p in policies), default=TIER_OK)
@@ -230,12 +244,15 @@ def _group_state(policies: list[dict]) -> str:
 
 
 def _insurance_summary(policies: list[dict]) -> dict:
+    """状态/最早到期/异常分级只由当前保单（每险种最新一张）决定，
+    历史保单保留在记录中但不得污染当前状态（审计 P1-01）。"""
     counts = {"compulsory": 0, "commercial": 0, "unknown": 0}
     nearest = None
     earliest: dict[str, dict | None] = {
         "compulsory": None, "commercial": None, "unknown": None}
     upcoming = []
-    for p in policies:
+    current = _current_policies(policies)
+    for p in current:
         counts[p["group"]] += 1
         e = earliest[p["group"]]
         if e is None or (p["days"] is not None and
@@ -245,14 +262,14 @@ def _insurance_summary(policies: list[dict]) -> dict:
                                (nearest["days"] is None or
                                 p["days"] < nearest["days"])):
             nearest = p
-        # 险种独立：每张过期或 90 天内到期的保单都是异常项（spec 2.2/3.2）
+        # 险种独立：每张过期或 90 天内到期的当前保单都是异常项（spec 2.2/3.2）
         if p["days"] is not None and p["days"] <= 90:
             upcoming.append({"coverage": p["coverage"], "group": p["group"],
                              "end_date": p["end_date"], "days": p["days"]})
-    if not policies:
+    if not current:
         state = "none"
     else:
-        state = _group_state(policies)
+        state = _group_state(current)
     return {"state": state, "counts": counts,
             "nearest": nearest, "upcoming": upcoming,
             "earliest": earliest}
@@ -278,7 +295,8 @@ def _inspection_state(conn, vehicle_id: str, today: date) -> dict:
 
 def _overall(insurance: dict, maintenance: dict, inspection: dict,
              open_faults: int) -> str:
-    """粗粒度总状态：卡片级别，分级明细在各 state 字段，不用绿色掩盖问题。"""
+    """粗粒度总状态：attention > due_soon > due_later > incomplete > ok。
+    未知/未录入不算确认正常——信息不完整如实体现（审计 P1-03）。"""
     if (insurance["state"] == "overdue" or inspection["state"] == "overdue"
             or maintenance["state"] == "overdue" or open_faults > 0):
         return "attention"
@@ -286,7 +304,17 @@ def _overall(insurance: dict, maintenance: dict, inspection: dict,
     for s in (insurance["state"], maintenance["state"], inspection["state"]):
         tiers.append({"overdue": 3, "due_30": 2, "due_90": 1}.get(s, 0))
     m = max(tiers) if tiers else 0
-    return {2: "due_soon", 1: "due_later"}.get(m, "ok")
+    if m == 2:
+        return "due_soon"
+    if m == 1:
+        return "due_later"
+    # 无到期压力时，任一关键项未录入/未知 → 信息不完整，不得显示"正常"
+    unknown_states = {"none", "unknown", "not_set", "no_anchor", "no_data"}
+    if (insurance["state"] in unknown_states
+            or inspection["state"] in unknown_states
+            or maintenance["state"] in unknown_states):
+        return "incomplete"
+    return "ok"
 
 
 def _vehicle_card(conn, v: dict, today: date, odo_map, fault_counts,
@@ -475,11 +503,15 @@ ACTIVITY_QUERIES = [
      "SELECT txn_date AS d, COALESCE(notes, category) AS t, id "
      "FROM transactions WHERE vehicle_id = ? "
      "AND category IN ('misc', 'other', 'other_income')"),
+    ("fault", "found_date", "symptom",
+     "SELECT found_date AS d, symptom AS t, id FROM fault_records "
+     "WHERE vehicle_id = ?"),
 ]
 ACTIVITY_ROUTES = {"maintenance": "/maintenance", "repair": "/repairs",
                    "energy": "/energy", "odometer": "/odometer",
                    "insurance": "/insurance", "accident": "/accidents",
-                   "inspection": "/inspection", "misc": "/finance"}
+                   "inspection": "/inspection", "misc": "/finance",
+                   "fault": "/faults"}
 
 
 def _recent_activity(conn, vehicle_id: str) -> list[dict]:
@@ -512,9 +544,10 @@ def vehicle_overview(vehicle_id: str,
                          {vehicle_id: odo} if odo else {},
                          fault_counts, last_maint)
     policies = _insurance_policies(conn, vehicle_id, today)
+    current = _current_policies(policies)
     groups: dict[str, dict] = {}
     for g in ("compulsory", "commercial", "unknown"):
-        gp = [p for p in policies if p["group"] == g]
+        gp = [p for p in current if p["group"] == g]
         groups[g] = {"state": _group_state(gp), "policies": gp}
     return {
         "card": card,
