@@ -50,6 +50,8 @@
 - **备份恢复模块挂起已解除（2026-12-03 专项审计完成）**：原挂起两问题均已局部修复并验证，模块通过专项验收。①连接创建失败导致 _active_conns 计数泄漏——connect 移入 try，finally 内 conn is not None 才回补（test_backup_audit.py 2 用例锚定）；②多恢复任务并发——connection_drain 改 @contextmanager，_restore_lock 非阻塞互斥，第二个 restore 直接 409 restore_in_progress（1 用例锚定）。另：匿名快照连接泄漏（Windows PermissionError P0）由另一会话修复（commit b754a60）。回归 352/352。
 - 测试纪律：回归必须在无 dist 干净环境跑；带 dist 结果仅作参考。
 - 基准备注：GitHub 仓库已包含维修模块代码（12-01 push）。Repairs.tsx 审计 P2×3 已整改：切车全量重置（date+selFaults+附件+表单）、effect 级 cancelled 竞态保护、提交/附件上传 vidRef 竞态标记（完成时校验车未切走才刷新重置）。
+- **备份恢复最后一轮整改完成（2026-12-03，审计基准 69285ab0）**：P0 回归修复——backup.py 的 counts=_counts(sqlite3.connect(str(snap))) 匿名连接恢复为显式 try/finally close（69285ab0 曾撤销上一轮修复，本次恢复并加回归锚定）；全文件审计确认其余三处连接本就有 close。前两项修复（connect 入 try 计数回补、_restore_lock 非阻塞互斥）无回归。新增 test_backup_final.py 5 用例：_counts 正常/异常后连接均关闭、connect 失败计数归零、并发恢复 409、恢复异常后锁与 RESTORING 状态释放且可再恢复。回归 357/357。**模块标记阶段性冻结**——无未解决 P0/P1，后续 P2/P3 进待办清单不阻塞开发。未在 Windows 实机验证（沙箱 Linux），Windows 场景靠显式 close 代码模式 + b754a60 实机验证佐证。
+
 - **车辆状态总览模块完成（2026-12-03）**：spec 四阶段落地。后端新 `routers/overview.py`（GET /api/overview 全局汇总+异常四级分级、GET /api/overview/{vehicle_id} 单车详情），纯只读零迁移不写表不标脏；前端 `pages/Overview.tsx` 替换 `/`（原 Home 两卡由 /finance、/reminders 承接，Home.tsx 已删）+ `pages/VehicleOverview.tsx`（/overview/:id），zh/en 各 70 键。用户裁决：保险险种=文本("交强"/"商业")+价格双重验证（唯一最低价<次低×0.7=交强险推断；矛盾/单条/无价=unknown 绝不硬归类）；全局异常独立只读计算，reminders 引擎不动；车辆名=品牌+型号组合；处置车全列但不产生异常；年检费用不显示（spec 3.5 该项豁免，inspection 表无金额列）。回归 309/309；tsc/build 0 错误；E2E 截图 6 张（桌面/手机/空态/详情）见交付包 e2e-evidence/。
 - **基线测试时间炸弹修复（2026-12-03）**：test_backup/test_phase7/test_security_rectify/test_transactions 共 6 处能源造数写"今天 08:00"，零点至早 8 点间跑回归必挂（future_time_not_allowed 422 → 自动流水缺失），已改"昨天 08:00"并补 timedelta 导入。教训：测试造数时间一律相对昨天，禁止"今天+固定时刻"。
 

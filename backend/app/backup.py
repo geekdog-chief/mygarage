@@ -168,7 +168,11 @@ def _do_backup(paths: dict, kind: str) -> dict:
                         "size": p.stat().st_size,
                     })
 
-        counts = _counts(sqlite3.connect(str(snap)))
+        snap_conn = sqlite3.connect(str(snap))
+        try:
+            counts = _counts(snap_conn)
+        finally:
+            snap_conn.close()
         manifest = {
             "format_version": FORMAT_VERSION,
             "app_version": APP_VERSION,
