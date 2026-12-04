@@ -2,5 +2,8 @@
 fastapi==0.115.6
 uvicorn==0.32.1
 
+# 测试依赖：TestClient 需要 httpx（2026-12-03 补，此前新机装完跑不了测试）
+httpx==0.27.2
+
 # 打包为 Windows exe 时需要（运行时不需要）：
 # pyinstaller==6.11.1

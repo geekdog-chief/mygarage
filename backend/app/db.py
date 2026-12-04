@@ -31,24 +31,35 @@ def active_connections() -> int:
     return _active_conns
 
 
+_restore_lock = threading.Lock()
+
+
 @contextmanager
-def connection_drain(timeout: float = 30.0) -> None:
+def connection_drain(timeout: float = 30.0):
     """恢复流程专用：置位 RESTORING（与 db_session 入口原子互斥），
-    等待在途连接排空。超时抛 HTTPException(409)，状态零改动。"""
-    with _conn_cond:
-        _restoring.set()
-        ok = _conn_cond.wait_for(lambda: _active_conns == 0, timeout=timeout)
-        if not ok:
-            _restoring.clear()
-            raise HTTPException(status_code=409, detail={
-                "code": "drain_timeout",
-                "message": f"active connections did not drain in {timeout}s"})
+    等待在途连接排空。超时抛 HTTPException(409)，状态零改动。
+    restore 之间互斥（审计修复）：第二个恢复请求直接 409，不排队。"""
+    if not _restore_lock.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail={
+            "code": "restore_in_progress",
+            "message": "another restore is running"})
     try:
-        yield
-    finally:
         with _conn_cond:
-            _restoring.clear()
-            _conn_cond.notify_all()
+            _restoring.set()
+            ok = _conn_cond.wait_for(lambda: _active_conns == 0, timeout=timeout)
+            if not ok:
+                _restoring.clear()
+                raise HTTPException(status_code=409, detail={
+                    "code": "drain_timeout",
+                    "message": f"active connections did not drain in {timeout}s"})
+        try:
+            yield
+        finally:
+            with _conn_cond:
+                _restoring.clear()
+                _conn_cond.notify_all()
+    finally:
+        _restore_lock.release()
 
 
 @contextmanager
@@ -112,17 +123,22 @@ def db_session(paths: dict, for_write: bool = False):
                     "code": "restoring",
                     "message": "restore in progress; retry in a moment"})
             _active_conns += 1
-    conn = connect(paths["database"] / "mygarage.db")
+    conn = None
     try:
+        # connect 移入 try（审计修复）：建连失败时 finally 仍执行，计数回补，
+        # 否则 _active_conns 永久 +1，之后一切恢复请求永远 409 drain_timeout。
+        conn = connect(paths["database"] / "mygarage.db")
         yield conn
         conn.commit()
         if for_write:
             mark_dirty()
     except Exception:
-        conn.rollback()
+        if conn is not None:
+            conn.rollback()
         raise
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
         if not getattr(_gate_bypass, "on", False):
             with _conn_cond:
                 _active_conns -= 1
