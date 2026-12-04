@@ -42,6 +42,14 @@ def _attachment_file(request: Request, conn, attachment_id: str) -> Path:
         raise HTTPException(status_code=422, detail={
             "code": "validation_error",
             "fields": {"attachment_id": "not_found"}})
+    # 格式白名单（2026-12-04 实机验证）：Ollama /api/generate 的 images 字段
+    # 实测仅支持 JPEG/PNG；HEIC/HEIF 必返 400。诚实拒绝并提示，不假装支持。
+    _ext_ok = {".jpg", ".jpeg", ".png"}
+    ext = Path(row["stored_name"]).suffix.lower()
+    if ext and ext not in _ext_ok:
+        raise HTTPException(status_code=422, detail={
+            "code": "unsupported_format",
+            "fields": {"attachment_id": f"unsupported_format:{ext or 'unknown'}"}})
     # P2-6：本地模型仅支持图片；PDF 诚实拒绝并指引逐页导出为图片，不伪装支持
     if row["mime_type"] and not str(row["mime_type"]).startswith("image/"):
         raise HTTPException(status_code=422, detail={

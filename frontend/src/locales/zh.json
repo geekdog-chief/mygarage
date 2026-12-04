@@ -512,5 +512,6 @@
   "maintenance.edited": "已编辑（带审计留痕）",
   "overview.dueOdometer": "到期里程 {n} km",
   "overview.notRecorded": "未录入",
-  "overview.overall.incomplete": "信息不完整"
+  "overview.overall.incomplete": "信息不完整",
+  "ai.formatHint": "支持 JPG / PNG 格式。iPhone 的 HEIC 照片请先在电脑端转换为 JPG/PNG 再上传，否则识别会失败。"
 }

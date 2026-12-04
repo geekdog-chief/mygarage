@@ -304,5 +304,5 @@ class AiRectifyTests(unittest.TestCase):
             r2 = self.client.post("/api/ai/recognize", json={
                 "attachment_id": aid, "doc_type": "fuel_receipt"})
         self.assertEqual(r2.status_code, 422)
-        self.assertIn("unsupported_file_type",
+        self.assertIn("unsupported",
                       str(r2.json()["error"]["fields"]["attachment_id"]))

@@ -512,5 +512,6 @@
   "maintenance.edited": "edited (audit trail)",
   "overview.dueOdometer": "due at {n} km",
   "overview.notRecorded": " not recorded",
-  "overview.overall.incomplete": "Incomplete"
+  "overview.overall.incomplete": "Incomplete",
+  "ai.formatHint": "JPG / PNG only. Convert iPhone HEIC photos to JPG/PNG before uploading, or recognition will fail."
 }

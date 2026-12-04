@@ -297,8 +297,9 @@ export default function AiImport() {
           </select>
         </label>
         <p className="muted">{t('ai.hint')}</p>
+        <p className="muted">{t('ai.formatHint')}</p>
         {canEdit && (
-          <input ref={fileRef} type="file" multiple accept="image/*"
+          <input ref={fileRef} type="file" multiple accept=".jpg,.jpeg,.png,image/jpeg,image/png"
             disabled={busy || vehicles.length === 0}
             onChange={(e) => onPick(e.target.files)} />
         )}
