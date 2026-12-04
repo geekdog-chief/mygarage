@@ -66,12 +66,12 @@ def list_attachments(
 ):
     if category:
         rows = conn.execute(
-            "SELECT * FROM attachments WHERE category = ? ORDER BY created_at DESC",
+            "SELECT * FROM attachments WHERE category = ? AND orphaned = 0 ORDER BY created_at DESC",
             (category,),
         ).fetchall()
     else:
         rows = conn.execute(
-            "SELECT * FROM attachments ORDER BY created_at DESC"
+            "SELECT * FROM attachments WHERE orphaned = 0 ORDER BY created_at DESC"
         ).fetchall()
     return [_row_to_dict(r) for r in rows]
 
@@ -114,6 +114,60 @@ def upload_attachment(body: AttachmentIn, request: Request,
             target.unlink()
         raise
     return _row_to_dict(_get_row_or_404(conn, attachment_id))
+
+
+@router.get("/orphans")
+def list_orphans(request: Request,
+                 conn: sqlite3.Connection = Depends(get_db)):
+    """孤儿附件检测报告（只报告，不自动删）：文件在磁盘无 DB 记录 /
+    记录存在但文件丢失。供用户决策，不静默清理。"""
+    files = {p.name for p in request.app.state.paths["attachments"].rglob("*")
+             if p.is_file()}
+    orphans_files = []
+    orphans_records = []
+    for row in conn.execute("SELECT id, stored_name, category FROM attachments"):
+        stored = row["stored_name"]
+        hit = any(stored == f or stored in f for f in files)
+        if not hit:
+            orphans_records.append({"id": row["id"], "stored_name": stored,
+                                    "category": row["category"]})
+        else:
+            files.discard(next(f for f in list(files) if stored in f))
+    orphans_files = list(files)
+    return {"orphan_files": orphans_files, "orphan_records": orphans_records}
+
+
+@router.post("/orphans/cleanup", status_code=200)
+def cleanup_orphans(request: Request,
+                    conn: sqlite3.Connection = Depends(get_db)):
+    """清理孤儿：磁盘文件无记录→删文件；记录无文件且无业务引用→删记录。
+    仍被业务引用的记录保留（文件丢失待用户处理）。幂等，可安全重试。"""
+    files = {p.name: p for p in request.app.state.paths["attachments"].rglob("*")
+             if p.is_file()}
+    removed_files = 0
+    removed_records = 0
+    kept_records = 0
+    for row in conn.execute("SELECT id, stored_name, category FROM attachments"):
+        stored = row["stored_name"]
+        match = next((f for f in list(files) if stored in f), None)
+        if match is None:
+            # 记录无文件：有业务引用则保留，否则删记录
+            if _count_refs(conn, row["id"]) > 0:
+                kept_records += 1
+                continue
+            conn.execute("DELETE FROM attachments WHERE id = ?", (row["id"],))
+            removed_records += 1
+        else:
+            files.pop(match)
+    for leftover in files.values():
+        try:
+            leftover.unlink()
+            removed_files += 1
+        except OSError:
+            pass  # 占用中，下轮再清
+    conn.commit()
+    return {"removed_files": removed_files, "removed_records": removed_records,
+            "kept_records": kept_records}
 
 
 @router.get("/{attachment_id}")
@@ -171,13 +225,36 @@ def delete_attachment(attachment_id: str, request: Request,
             status_code=409,
             detail={"code": "attachment_in_use", "fields": refs},
         )
-    # 顺序：库记录删除并显式提交成功后，再删物理文件。
-    # 文件删除失败仅留孤儿文件；库已删记录，无"DB 引用文件已消失"。
-    conn.execute("DELETE FROM attachments WHERE id = ?", (attachment_id,))
+    # 软删除（审计 P1-1）：先标记 orphaned 并 commit，再删文件，成功后删记录。
+    # 文件删除失败时 orphaned 记录保留可重试；事务回滚不会导致原始附件永久丢失。
+    conn.execute("UPDATE attachments SET orphaned = 1 WHERE id = ?", (attachment_id,))
     conn.commit()
     target = request.app.state.paths["attachments"] / row["category"] / row["stored_name"]
     if target.exists():
         try:
             target.unlink()
         except OSError:
-            pass
+            raise HTTPException(status_code=409, detail={
+                "code": "file_locked", "orphaned": True})  # 记录已标记，可重试
+    conn.execute("DELETE FROM attachments WHERE id = ?", (attachment_id,))
+    conn.commit()
+    return None
+
+def _count_refs(conn, attachment_id: str) -> int:
+    """附件被业务记录引用的次数（跨全部业务表，含 ai_imports）。"""
+    tables = [("vehicles", "photo_attachment_id"),
+              ("vehicle_odometer_logs", "attachment_id"),
+              ("maintenance_records", "attachment_id"),
+              ("fault_records", "attachment_id"),
+              ("repair_records", "attachment_id"),
+              ("insurance_records", "attachment_id"),
+              ("inspection_records", "attachment_id"),
+              ("accident_records", "attachment_id"),
+              ("ai_imports", "attachment_id")]
+    total = 0
+    for tbl, col in tables:
+        row = conn.execute(
+            f"SELECT COUNT(*) AS n FROM {tbl} WHERE {col} = ?",
+            (attachment_id,)).fetchone()
+        total += row["n"] if row else 0
+    return total

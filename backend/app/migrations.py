@@ -395,3 +395,6 @@ CREATE TABLE IF NOT EXISTS edit_audits (
 MIGRATIONS.append((20, """
 ALTER TABLE maintenance_records ADD COLUMN edited_at TEXT
 """))
+MIGRATIONS.append((21, """
+ALTER TABLE attachments ADD COLUMN orphaned INTEGER NOT NULL DEFAULT 0
+"""))
