@@ -85,3 +85,5 @@
 
 - **独立审计单轮整改完成（2026-12-03，审计基准 23015bbc）**：P1-01 历史保单污染当前状态——新增 _current_policies()（每险种取 end_date 最新一张为当前保单），_insurance_summary/详情分组/异常分级全部改用当前保单，历史保单保留展示但不污染状态；P1-03 缺失数据误报正常——_overall() 新增 incomplete 状态（无数据/部分未录入≠正常），前端卡片显示"信息不完整"角标；P2-01 卡片补最近保养日期；P2-02 最近动态纳入故障记录；P2-03 days==0 统一为"今天到期"（进 30 天档，前端 daysText 显示"今天到期"）。P1-02/P1-04 与现行代码不符（锚点语义 2026-12-03 已按用户裁决改为"最新有里程记录"，里程缺失返回 no_data 非 ok），未改代码，书面回应。保险分类测试（驾乘意外险）按用户铁律"单车单保单=交强险"维持，书面回应。回归 349/349，tsc/build 0 错误，E2E 截图 audit_fix.png 验证续保不误报+不完整角标。
 
+- **附件一致性专项完成 + 第二轮审计整改（2026-12-03，回归 367/367）**：第一轮：软删除（delete_attachment 先 UPDATE orphaned=1 提交→删文件（失败 409 file_locked 可重试）→成功删记录）、GET /orphans 检测报告、POST /orphans/cleanup 清理、v21 迁移加 orphaned 列、test_attachment_consistency.py 10 用例。第二轮审计三项整改：①cleanup/retry 加 require_write + get_db_w（标脏触发自动备份）；②category/stored_name 精确匹配替代子串匹配，根目录未知文件只报告不删（unmatched_not_deleted），被引用记录文件丢失保留；③新增 POST /orphans/retry 重试端点（orphaned 闭环：锁定→隐藏→解锁→retry→清记录）。7 个 AI i18n 缺失键（ai.forceConfirm 等）已补并进交付包。模块待最终复审，通过后阶段性冻结。
+

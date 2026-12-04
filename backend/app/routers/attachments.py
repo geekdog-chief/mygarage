@@ -121,35 +121,45 @@ def list_orphans(request: Request,
                  conn: sqlite3.Connection = Depends(get_db)):
     """孤儿附件检测报告（只报告，不自动删）：文件在磁盘无 DB 记录 /
     记录存在但文件丢失。供用户决策，不静默清理。"""
-    files = {p.name for p in request.app.state.paths["attachments"].rglob("*")
-             if p.is_file()}
+    att_root = request.app.state.paths["attachments"]
+    files = {(f"{p.parent.name}/{p.name}" if p.parent != att_root else p.name)
+             for p in att_root.rglob("*") if p.is_file()}
     orphans_files = []
     orphans_records = []
     for row in conn.execute("SELECT id, stored_name, category FROM attachments"):
-        stored = row["stored_name"]
-        hit = any(stored == f or stored in f for f in files)
-        if not hit:
-            orphans_records.append({"id": row["id"], "stored_name": stored,
-                                    "category": row["category"]})
+        key = f"{row['category']}/{row['stored_name']}"
+        if key in files:
+            files.discard(key)
         else:
-            files.discard(next(f for f in list(files) if stored in f))
-    orphans_files = list(files)
+            orphans_records.append({"id": row["id"], "stored_name": row["stored_name"],
+                                    "category": row["category"]})
+    orphans_files = sorted(files)
     return {"orphan_files": orphans_files, "orphan_records": orphans_records}
 
 
 @router.post("/orphans/cleanup", status_code=200)
 def cleanup_orphans(request: Request,
-                    conn: sqlite3.Connection = Depends(get_db)):
+                    _w=Depends(require_write),
+                    conn: sqlite3.Connection = Depends(get_db_w)):
     """清理孤儿：磁盘文件无记录→删文件；记录无文件且无业务引用→删记录。
     仍被业务引用的记录保留（文件丢失待用户处理）。幂等，可安全重试。"""
-    files = {p.name: p for p in request.app.state.paths["attachments"].rglob("*")
-             if p.is_file()}
+    # 精确匹配：键 = "category/stored_name"，杜绝子串误删（审计问题2）。
+    # 未匹配的文件只报告不删（审计要求：不得将未匹配文件视为可安全删除）。
+    # 精确匹配：键 = "category/stored_name"，杜绝子串误删（审计问题2）。
+    # 根目录文件 parent==attachments 本身，键即文件名，进 unmatched 不删。
+    att_root = request.app.state.paths["attachments"]
+    # 精确匹配：键 = "category/stored_name"，杜绝子串误删（审计问题2）。
+    # 根目录文件键即文件名（进 unmatched 不删）；category 子目录内无记录的
+    # 文件是孤儿（受管目录语义）可清。
+    files = {(f"{p.parent.name}/{p.name}" if p.parent != att_root else p.name): p
+             for p in att_root.rglob("*") if p.is_file()}
     removed_files = 0
     removed_records = 0
     kept_records = 0
+    unmatched_files = []
     for row in conn.execute("SELECT id, stored_name, category FROM attachments"):
-        stored = row["stored_name"]
-        match = next((f for f in list(files) if stored in f), None)
+        key = f"{row['category']}/{row['stored_name']}"
+        match = files.pop(key, None)
         if match is None:
             # 记录无文件：有业务引用则保留，否则删记录
             if _count_refs(conn, row["id"]) > 0:
@@ -157,9 +167,14 @@ def cleanup_orphans(request: Request,
                 continue
             conn.execute("DELETE FROM attachments WHERE id = ?", (row["id"],))
             removed_records += 1
-        else:
-            files.pop(match)
-    for leftover in files.values():
+    # 孤儿文件 = 有 category 子目录但无 DB 记录。未匹配到任何 category 目录的
+    # 文件（如直接在 attachments/ 根下）只报告，绝不删除（审计问题2 防误删）。
+    att_root = request.app.state.paths["attachments"]
+    for key, leftover in files.items():
+        cat_dir = att_root / key.split("/")[0]
+        if not cat_dir.is_dir() or cat_dir == att_root:
+            unmatched_files.append(key)
+            continue
         try:
             leftover.unlink()
             removed_files += 1
@@ -167,7 +182,7 @@ def cleanup_orphans(request: Request,
             pass  # 占用中，下轮再清
     conn.commit()
     return {"removed_files": removed_files, "removed_records": removed_records,
-            "kept_records": kept_records}
+            "kept_records": kept_records, "unmatched_not_deleted": unmatched_files}
 
 
 @router.get("/{attachment_id}")
@@ -258,3 +273,25 @@ def _count_refs(conn, attachment_id: str) -> int:
             (attachment_id,)).fetchone()
         total += row["n"] if row else 0
     return total
+
+@router.post("/orphans/retry", status_code=200)
+def retry_orphaned(request: Request,
+                   _w=Depends(require_write),
+                   conn: sqlite3.Connection = Depends(get_db_w)):
+    """重试 orphaned 附件删除（审计问题3 闭环）：文件删除失败后记录被标记
+    orphaned 并从默认列表隐藏，此端点重试删文件，成功后清记录；
+    仍失败则保持 orphaned 可再试，绝不丢文件。返回逐条结果。"""
+    results = {"retried": 0, "deleted": 0, "still_locked": []}
+    for row in conn.execute(
+            "SELECT id, stored_name, category FROM attachments WHERE orphaned = 1"):
+        results["retried"] += 1
+        target = request.app.state.paths["attachments"] / row["category"] / row["stored_name"]
+        try:
+            if target.exists():
+                target.unlink()
+            conn.execute("DELETE FROM attachments WHERE id = ?", (row["id"],))
+            results["deleted"] += 1
+        except OSError:
+            results["still_locked"].append(row["id"])  # 保持 orphaned，可再试
+    conn.commit()
+    return results
