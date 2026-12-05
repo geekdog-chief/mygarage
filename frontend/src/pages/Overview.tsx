@@ -95,7 +95,7 @@ export default function Overview() {
             {canEdit && <Link className="button-primary" to="/vehicles/new">{t('vehicles.add')} ↗</Link>}
           </div>
         ) : (
-          <div className="vehicle-grid">
+          <div className={`vehicle-grid cols-${Math.min(active.length, 4)}`}>
             {active.map((v) => <VehicleCard key={v.id} v={v} t={t} />)}
           </div>
         )}
