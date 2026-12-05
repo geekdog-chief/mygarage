@@ -159,8 +159,8 @@ export default function Overview() {
 
 function brandLogo(brand: string | null): string | null {
   const b = (brand || '').toLowerCase()
-  if (/buick|别克/.test(b)) return '/brands/buick.png'
-  if (/maxus|大通/.test(b)) return '/brands/maxus.png'
+  if (/buick|别克/.test(b)) return '/assets/brands/buick.png'
+  if (/maxus|大通/.test(b)) return '/assets/brands/maxus.png'
   return null
 }
 
