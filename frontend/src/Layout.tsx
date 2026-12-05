@@ -6,7 +6,6 @@ import { notify, subscribe, type Note } from './notify'
 
 interface AuthCtxValue {
   auth: AuthStatus | null
-  /** 后端同步的编辑判定：未设密码（本机默认）或已认证 */
   canEdit: boolean
   refresh: () => void
 }
@@ -14,11 +13,8 @@ interface AuthCtxValue {
 const AuthCtx = createContext<AuthCtxValue>({ auth: null, canEdit: false, refresh: () => {} })
 export const useAuth = () => useContext(AuthCtx)
 
-/** 移动端判定（与 CSS 768px 断点一致）：手机端只读，不渲染编辑入口。 */
 export function useIsMobile(): boolean {
-  const [mobile, setMobile] = useState(
-    () => window.matchMedia('(max-width: 768px)').matches,
-  )
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 768px)').matches)
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 768px)')
     const fn = () => setMobile(mq.matches)
@@ -28,9 +24,6 @@ export function useIsMobile(): boolean {
   return mobile
 }
 
-/** 提醒轮询（spec 十七章，裁决：本地轮询、不依赖外部服务）。
- * 60s 低频、页面隐藏时跳过；桌面通知开关在设置页（未授权不弹，无假按钮）。
- * 同提醒不重弹：已通知 id 存 localStorage。 */
 const REMINDER_ROUTES: Record<ReminderSource, string> = {
   maintenance: '/maintenance',
   fault: '/faults',
@@ -41,11 +34,8 @@ const NOTIFY_KEY = 'mg_notified_ids'
 const DESKTOP_KEY = 'mg_desktop_notify'
 
 function loadNotified(): Set<string> {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(NOTIFY_KEY) ?? '[]'))
-  } catch {
-    return new Set()
-  }
+  try { return new Set(JSON.parse(localStorage.getItem(NOTIFY_KEY) ?? '[]')) }
+  catch { return new Set() }
 }
 
 function ReminderPoller({ onUnread }: { onUnread: (n: number) => void }) {
@@ -61,31 +51,18 @@ function ReminderPoller({ onUnread }: { onUnread: (n: number) => void }) {
         const open = list.filter((r) => r.status === 'unread')
         onUnread(open.length)
         const notified = loadNotified()
-        const fresh = open.filter((r) =>
-          r.snooze_until == null && !notified.has(r.id))
-        if (fresh.length > 0 &&
-            localStorage.getItem(DESKTOP_KEY) === '1' &&
-            typeof Notification !== 'undefined' &&
-            Notification.permission === 'granted') {
+        const fresh = open.filter((r) => r.snooze_until == null && !notified.has(r.id))
+        if (fresh.length > 0 && localStorage.getItem(DESKTOP_KEY) === '1' &&
+            typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           for (const r of fresh) {
-            const n = new Notification(t('reminders.title'), {
-              body: r.item_label,
-              tag: r.id,
-            })
-            n.onclick = () => {
-              window.focus()
-              navigate(REMINDER_ROUTES[r.source_type])
-            }
+            const n = new Notification(t('reminders.title'), { body: r.item_label, tag: r.id })
+            n.onclick = () => { window.focus(); navigate(REMINDER_ROUTES[r.source_type]) }
           }
         }
         for (const r of fresh) notified.add(r.id)
-        // 只保留当前打开集合的 id，防无限增长
         const openIds = new Set(list.map((r) => r.id))
-        localStorage.setItem(NOTIFY_KEY,
-          JSON.stringify([...notified].filter((id) => openIds.has(id))))
-      } catch {
-        // 轮询失败静默：下轮再试
-      }
+        localStorage.setItem(NOTIFY_KEY, JSON.stringify([...notified].filter((id) => openIds.has(id))))
+      } catch { /* 下一轮轮询重试 */ }
     }
     tick()
     const timer = window.setInterval(tick, 60000)
@@ -103,11 +80,8 @@ function ReminderPoller({ onUnread }: { onUnread: (n: number) => void }) {
 function Notifier() {
   const [notes, setNotes] = useState<Note[]>([])
   useEffect(() => subscribe(setNotes), [])
-  return (
-    <div className="notifier">
-      {notes.map((n) => <div key={n.id} className={`note ${n.kind}`}>{n.text}</div>)}
-    </div>
-  )
+  return <div className="notifier">{notes.map((n) =>
+    <div key={n.id} className={`note ${n.kind}`}>{n.text}</div>)}</div>
 }
 
 function AuthPanel({ auth, refresh }: { auth: AuthStatus; refresh: () => void }) {
@@ -117,34 +91,31 @@ function AuthPanel({ auth, refresh }: { auth: AuthStatus; refresh: () => void })
   const [err, setErr] = useState('')
 
   if (!auth.password_set || !auth.authenticated) {
-    return (
-      <div className="auth-panel">
-        {!open ? (
-          <button className="edit-only" onClick={() => setOpen(true)}>
-            {auth.password_set ? t('auth.login') : t('auth.setup')}
-          </button>
-        ) : (
-          <form className="auth-form" onSubmit={async (e) => {
-            e.preventDefault()
-            setErr('')
-            try {
-              if (auth.password_set) await authApi.login(pw)
-              else await authApi.setup(pw)
-              notify('ok', t('notify.saved'))
-              setOpen(false); setPw('')
-              refresh()
-            } catch (code: any) {
-              setErr(code?.code === 'wrong_password' ? t('auth.wrongPassword') : t('error.unknown'))
-            }
-          }}>
-            <span className="hint">{auth.password_set ? t('auth.password') : t('auth.setupHint')}</span>
-            <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
-            <button className="primary" type="submit" disabled={pw.length < 6}>{t('auth.submit')}</button>
-            {err && <span className="error">{err}</span>}
-          </form>
-        )}
-      </div>
-    )
+    return <div className="auth-panel">
+      {!open ? (
+        <button className="edit-only" onClick={() => setOpen(true)}>
+          {auth.password_set ? t('auth.login') : t('auth.setup')}
+        </button>
+      ) : (
+        <form className="auth-form" onSubmit={async (e) => {
+          e.preventDefault()
+          setErr('')
+          try {
+            if (auth.password_set) await authApi.login(pw)
+            else await authApi.setup(pw)
+            notify('ok', t('notify.saved'))
+            setOpen(false); setPw(''); refresh()
+          } catch (code: any) {
+            setErr(code?.code === 'wrong_password' ? t('auth.wrongPassword') : t('error.unknown'))
+          }
+        }}>
+          <span className="hint">{auth.password_set ? t('auth.password') : t('auth.setupHint')}</span>
+          <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
+          <button className="primary" type="submit" disabled={pw.length < 6}>{t('auth.submit')}</button>
+          {err && <span className="error">{err}</span>}
+        </form>
+      )}
+    </div>
   }
   return <button onClick={async () => { await authApi.logout(); refresh() }}>{t('auth.logout')}</button>
 }
@@ -154,48 +125,78 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthStatus | null>(null)
   const [unread, setUnread] = useState(0)
   const onUnread = useCallback((n: number) => setUnread(n), [])
-
   const refresh = useCallback(() => {
     authApi.status().then(setAuth).catch(() => setAuth(null))
   }, [])
   useEffect(refresh, [refresh])
 
   const canEdit = !!auth && (!auth.password_set || auth.authenticated)
+  const navGroups = [
+    { key: 'core', label: lang === 'zh' ? '工作台' : 'WORKSPACE', items: [
+      ['/', 'nav.home', '⌂', true],
+      ['/vehicles', 'nav.vehicles', '▣'],
+      ['/reminders', 'nav.reminders', '◷'],
+      ['/finance', 'nav.finance', '¥'],
+    ] as const },
+    { key: 'vehicle', label: lang === 'zh' ? '车辆管理' : 'VEHICLE CARE', items: [
+      ['/odometer', 'nav.odometer', '◉'],
+      ['/maintenance', 'nav.maintenance', '⚒'],
+      ['/faults', 'nav.faults', '!'],
+      ['/repairs', 'nav.repairs', '⌁'],
+      ['/components', 'nav.components', '▤'],
+      ['/energy', 'nav.energy', 'ϟ'],
+    ] as const },
+    { key: 'records', label: lang === 'zh' ? '档案与工具' : 'RECORDS & TOOLS', items: [
+      ['/insurance', 'nav.insurance', '◇'],
+      ['/inspection', 'nav.inspection', '✓'],
+      ['/accidents', 'nav.accidents', '△'],
+      ['/disposal', 'nav.disposal', '↗'],
+      ['/ai', 'nav.ai', '✳'],
+      ['/attachments', 'nav.attachments', '▧'],
+      ['/settings', 'nav.settings', '⚙'],
+    ] as const },
+  ]
 
   return (
     <AuthCtx.Provider value={{ auth, canEdit, refresh }}>
       <div className="shell">
         <aside className="sidebar">
-          <div className="brand">{t('common.appName')}</div>
-          <nav>
-            <NavLink to="/" end>{t('nav.home')}</NavLink>
-            <NavLink to="/reminders">{t('nav.reminders')}
-              {unread > 0 && <span className="badge count">{unread}</span>}
-            </NavLink>
-            <NavLink to="/vehicles">{t('nav.vehicles')}</NavLink>
-            <NavLink to="/odometer">{t('nav.odometer')}</NavLink>
-            <NavLink to="/maintenance">{t('nav.maintenance')}</NavLink>
-            <NavLink to="/faults">{t('nav.faults')}</NavLink>
-            <NavLink to="/repairs">{t('nav.repairs')}</NavLink>
-            <NavLink to="/components">{t('nav.components')}</NavLink>
-            <NavLink to="/energy">{t('nav.energy')}</NavLink>
-            <NavLink to="/insurance">{t('nav.insurance')}</NavLink>
-            <NavLink to="/inspection">{t('nav.inspection')}</NavLink>
-            <NavLink to="/accidents">{t('nav.accidents')}</NavLink>
-            <NavLink to="/disposal">{t('nav.disposal')}</NavLink>
-            <NavLink to="/ai">{t('nav.ai')}</NavLink>
-            <NavLink to="/finance">{t('nav.finance')}</NavLink>
-            <NavLink to="/attachments">{t('nav.attachments')}</NavLink>
-            <NavLink to="/settings">{t('nav.settings')}</NavLink>
+          <NavLink to="/" end className="brand-link" aria-label="My Garage home">
+            <span className="brand-mark">MG</span>
+            <span className="brand-copy"><strong>My Garage</strong><small>VEHICLE LIFE MANAGER</small></span>
+          </NavLink>
+          <div className="sidebar-rule" />
+          <nav className="primary-nav">
+            {navGroups.map((group) => (
+              <section className="nav-group" key={group.key}>
+                <div className="nav-group-label">{group.label}</div>
+                {group.items.map(([path, key, icon]) => (
+                  <NavLink to={path} end={path === '/'} key={path} className="nav-link">
+                    <span className="nav-icon" aria-hidden="true">{icon}</span>
+                    <span className="nav-label">{t(key)}</span>
+                    {path === '/reminders' && unread > 0 &&
+                      <span className="nav-count">{unread}</span>}
+                  </NavLink>
+                ))}
+              </section>
+            ))}
           </nav>
-        </aside>
-        <div className="main">
-          <header className="topbar">
-            {auth && <AuthPanel auth={auth} refresh={refresh} />}
+          <div className="sidebar-bottom">
+            <div className="language-label">{lang === 'zh' ? '界面语言' : 'LANGUAGE'}</div>
             <div className="lang-switch">
               <button className={lang === 'zh' ? 'active' : ''} onClick={() => setLang('zh')}>中文</button>
               <button className={lang === 'en' ? 'active' : ''} onClick={() => setLang('en')}>EN</button>
             </div>
+            <span className="sidebar-version">LOCAL · PRIVATE · YOURS</span>
+          </div>
+        </aside>
+        <div className="main">
+          <header className="topbar">
+            <div className="topbar-context">
+              <span className="local-indicator" />
+              <span>{lang === 'zh' ? '本地数据' : 'LOCAL DATA'}</span>
+            </div>
+            {auth && <AuthPanel auth={auth} refresh={refresh} />}
           </header>
           <main className="content">{children}</main>
         </div>
