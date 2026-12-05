@@ -242,7 +242,9 @@ table th { color: #91a4bf; }
   .kpi-card { min-height: 83px; gap: 9px; padding: 11px; }
   .kpi-icon { width: 34px; height: 34px; border-radius: 10px; font-size: 16px; }
   .kpi-card strong { font-size: 22px; }
-  .vehicle-grid, .dashboard-lower { grid-template-columns: 1fr; }
+  .vehicle-grid, .vehicle-grid.cols-1, .vehicle-grid.cols-2,
+  .vehicle-grid.cols-3, .vehicle-grid.cols-4,
+  .dashboard-lower { grid-template-columns: 1fr; }
   .section-heading h2, .panel-heading h2 { font-size: 16px; }
   .dashboard-panel { padding: 15px; }
   .status-summary { justify-content: space-evenly; }

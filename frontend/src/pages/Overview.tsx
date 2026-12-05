@@ -89,7 +89,7 @@ export default function Overview() {
           <div><span className="section-kicker">YOUR GARAGE</span><h2>{t('overview.vehicles.active')} <span>{active.length}</span></h2></div>
           <Link className="section-link" to="/vehicles">{t('overview.goto')} <span>↗</span></Link>
         </div>
-        {data.vehicles.length === 0 ? (
+        {active.length === 0 ? (
           <div className="empty-state">
             <div className="empty-mark">MG</div><p>{t('overview.noVehicles')}</p>
             {canEdit && <Link className="button-primary" to="/vehicles/new">{t('vehicles.add')} ↗</Link>}
