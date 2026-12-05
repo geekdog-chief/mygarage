@@ -51,7 +51,7 @@ export default function Overview() {
         <div className="hero-art" aria-hidden="true">
           <div className="hero-orbit orbit-one" />
           <div className="hero-orbit orbit-two" />
-          <div className="hero-car"><span /></div>
+          <img className="hero-car-img" src="/assets/hero-car.png" alt="" />
           <div className="hero-road" />
         </div>
         <div className="hero-index"><span>01</span><i /></div>
@@ -157,6 +157,13 @@ export default function Overview() {
   )
 }
 
+function brandLogo(brand: string | null): string | null {
+  const b = (brand || '').toLowerCase()
+  if (/buick|别克/.test(b)) return '/brands/buick.png'
+  if (/maxus|大通/.test(b)) return '/brands/maxus.png'
+  return null
+}
+
 function VehicleCard({ v, t }: { v: OverviewVehicleCard; t: (k: string) => string }) {
   const m = v.maintenance
   const ins = v.insurance
@@ -165,7 +172,11 @@ function VehicleCard({ v, t }: { v: OverviewVehicleCard; t: (k: string) => strin
   return (
     <article className="vehicle-card">
       <div className="vehicle-card-top">
-        <div className="vehicle-monogram">{(v.brand || v.display_name || 'V').slice(0, 1).toUpperCase()}</div>
+        {brandLogo(v.brand) ? (
+          <img className="vehicle-logo" src={brandLogo(v.brand)!} alt={v.brand} />
+        ) : (
+          <div className="vehicle-monogram">{(v.brand || v.display_name || 'V').slice(0, 1).toUpperCase()}</div>
+        )}
         <span className={`vehicle-state state-${overallClass}`}>{t(`overview.overall.${v.overall as OverallState}`)}</span>
       </div>
       <div className="vehicle-title">

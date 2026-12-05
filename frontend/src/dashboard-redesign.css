@@ -253,3 +253,8 @@ table th { color: #91a4bf; }
   .kpi-icon { display: none; }
   .alert-due { gap: 5px; font-size: 9px; }
 }
+
+.hero-car-img { position: absolute; inset: 6% 8%; width: 84%; height: 88%; object-fit: contain;
+  mix-blend-mode: screen; opacity: .95; pointer-events: none; }
+.vehicle-logo { width: 52px; height: 52px; border-radius: 14px; background: #f4f7fb;
+  padding: 5px; object-fit: contain; flex: 0 0 auto; }
